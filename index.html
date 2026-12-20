@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>生殖醫學中心衛教單工具</title>
+
+  <!--
+    clinic-sheets.html: three clinic tools in one offline page.
+      分頁 1  取卵衛教單          (same tool as in dashboard.html)
+      分頁 2  植入衛教單          (same tool as in dashboard.html)
+      分頁 3  預產期與週期里程碑計算器
+    Pure HTML/CSS/JS, no files or internet needed. Nothing typed
+    here is saved: reloading the page clears every form.
+  -->
+
+  <style>
+    /* ==========================================================
+       1. Design tokens
+       Change colors, spacing and radii here; everything else
+       reads from these variables. Dark mode follows the OS.
+       ========================================================== */
+    :root {
+      --bg:          #f5f6f8;
+      --surface:     #ffffff;
+      --border:      #e3e6eb;
+      --text:        #1c1f24;
+      --text-muted:  #626a76;
+      --accent:      #3b6ef5;
+      --accent-soft: #e8eefe;
+      --danger:      #d93636;   /* used for the "time's up" alert */
+      --danger-soft: #fdecec;
+      --success:     #1f8a4c;   /* used for the "check complete" stamp */
+      --success-soft:#e6f4ec;
+      --warning:     #9a5b00;   /* used for "mosaic" and for flagged rows */
+      --warning-soft:#fdf3e1;
+
+      --radius:     12px;
+      --gap:         20px;
+      --shadow:      0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.04);
+      --shadow-hover:0 4px 16px rgba(0, 0, 0, 0.08);
+
+      --font: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", Roboto, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg:          #14161a;
+        --surface:     #1d2026;
+        --border:      #2c3038;
+        --text:        #e8eaee;
+        --text-muted:  #9aa1ad;
+        --accent:      #7d9cff;
+        --accent-soft: #252d45;
+        --danger:      #ff6b6b;
+        --danger-soft: #3a1f22;
+        --success:     #4cc47f;
+        --success-soft:#1b2e23;
+        --warning:     #f0b54a;
+        --warning-soft:#3a2e17;
+        --shadow:     none;
+        --shadow-hover:0 4px 16px rgba(0, 0, 0, 0.4);
+      }
+    }
+
+    /* ==========================================================
+       2. Base layout
+       ========================================================== */
+    * { box-sizing: border-box; }
+
+    /* Make the hidden attribute win over any display rule below */
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* ==========================================================
+       3. Top bar with the three tabs
+       ========================================================== */
+    .app-bar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 24px;
+      padding: 14px 32px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .app-bar h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .tabs button {
+      padding: 7px 14px;
+      font: inherit;
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: transparent;
+      border: 0;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .tabs button:hover { color: var(--text); background: var(--bg); }
+
+    .tabs button[aria-selected="true"] {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .tabs button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ==========================================================
+       4. Page area: one tab panel at a time
+       ========================================================== */
+    main {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 28px 32px;
+    }
+
+    /* ==========================================================
+       5. Tool card
+       ========================================================== */
+    .tool-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      transition: box-shadow 0.15s ease, transform 0.15s ease;
+    }
+
+    .tool-card:hover {
+      box-shadow: var(--shadow-hover);
+      transform: translateY(-2px);
+    }
+
+    .tool-card .icon {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      font-size: 1.25rem;
+    }
+
+    .tool-card h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+
+    .tool-card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .tool-card button {
+      align-self: flex-start;
+      padding: 8px 16px;
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: #fff;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    /* A simple tool's "Open" button sits at the bottom of its card */
+    .tool-card > button { margin-top: auto; }
+
+    .tool-card button:hover   { filter: brightness(1.1); }
+    .tool-card button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Panels are big; no lift-on-hover here. */
+    .tool-card:hover { transform: none; box-shadow: var(--shadow); }
+
+    /* ==========================================================
+       6. Form controls inside cards (used by interactive tools)
+       ========================================================== */
+    .tool-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .tool-card select,
+    .tool-card input,
+    .tool-card textarea {
+      width: 100%;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .tool-card textarea {
+      min-height: 96px;
+      resize: vertical;
+    }
+
+    .tool-card select:focus,
+    .tool-card input:focus,
+    .tool-card textarea:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
+      border-color: transparent;
+    }
+
+    /* ----- Buttons ----- */
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Outlined button; works on <button> and on <a> */
+    .tool-card .btn-secondary {
+      display: inline-block;
+      padding: 8px 14px;
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text);
+      text-decoration: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .tool-card button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      filter: none;
+    }
+
+    .field-hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================
+       12. Egg retrieval & trigger instruction sheet (取卵與破卵針衛教單)
+       The sheet itself always looks like paper (white, black
+       text, red warnings), in dark mode too, so the screen
+       matches the printout.
+       ========================================================== */
+    .staff-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 16px;
+      background: var(--warning-soft);
+      border: 2px dashed var(--warning);
+      border-radius: 10px;
+    }
+
+    .staff-box h3 { margin: 0; font-size: 0.95rem; color: var(--warning); }
+
+    .staff-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+
+    .staff-warnings {
+      margin: 0;
+      padding: 8px 12px 8px 28px;
+      font-size: 0.85rem;
+      color: var(--danger);
+      background: var(--surface);
+      border: 1px solid var(--danger);
+      border-radius: 8px;
+    }
+
+    .edu-sheet {
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 28px 36px;
+      font-family: "PMingLiU", "新細明體", "MingLiU", "Microsoft JhengHei", serif;
+      font-size: 15px;
+      line-height: 1.7;
+      color: #000;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      box-shadow: var(--shadow);
+    }
+
+    /* A table only so the 病歷號／姓名 header repeats on each printed page */
+    .edu-frame { width: 100%; border-collapse: collapse; }
+    .edu-frame td { padding: 0; }
+
+    .edu-header {
+      display: flex;
+      justify-content: flex-end;
+      gap: 28px;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid #000;
+    }
+
+    .edu-sheet h3 { margin: 14px 0 2px; font-size: 1.05em; font-weight: 700; }
+
+    /* 新細明體 has no bold style, so bold is drawn with a thin outline
+       (otherwise it would print as plain text). */
+    .edu-sheet h3,
+    .edu-sheet b { -webkit-text-stroke: 0.45px currentColor; }
+
+    /* Header values: inputs on screen, plain text when printed
+       (inputs lose their values in the header repeated on page 2). */
+    .edu-header .print-value { display: none; }
+    .edu-sheet p,
+    .tool-card .edu-sheet p { margin: 2px 0; font-size: inherit; color: #000; }
+    .edu-sheet ol,
+    .edu-sheet ul { margin: 2px 0; padding-left: 2.2em; }
+    .edu-sheet li { margin: 1px 0; }
+    .edu-sheet .cb-line { margin: 2px 0; padding-left: 0.2em; }
+    .edu-sheet label { cursor: pointer; }
+    .edu-sheet .red { color: #f00; }
+    .edu-sheet .shade { background: #d6d3d3; }
+
+    /* Fill-in blanks: an underline, like the ___ in the Word file */
+    .tool-card .edu-sheet input.blank {
+      width: 3em;
+      margin: 0 1px;
+      padding: 0 2px;
+      font: inherit;
+      color: #000;
+      text-align: center;
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid #000;
+      border-radius: 0;
+    }
+
+    .tool-card .edu-sheet input.blank:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+      border-color: #000;
+    }
+
+    .edu-sheet input.w1  { width: 1.7em !important; }
+    .edu-sheet input.w2  { width: 2.3em !important; }
+    .edu-sheet input.w3  { width: 3em !important; }
+    .edu-sheet input.w4  { width: 3.8em !important; }
+    .edu-sheet input.w5  { width: 4.6em !important; }
+    .edu-sheet input.w10 { width: 9em !important; }
+    .edu-sheet input.w14 { width: 13em !important; }
+
+    .tool-card .edu-sheet input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      margin: 0 2px 0 0;
+      vertical-align: -2px;
+      accent-color: #222;
+    }
+
+    /* ----- Parts used by the embryo transfer sheet (植入衛教單) ----- */
+    .edu-sheet u { text-decoration: underline; }
+
+    /* A blank filled from a date/time picker (e.g. the ___ in ___月___日).
+       Shows the value, or an empty underline. */
+    .edu-sheet .slot {
+      display: inline-block;
+      min-width: 1.9em;
+      padding: 0 3px;
+      line-height: 1.25;
+      text-align: center;
+      border-bottom: 1px solid #000;
+      cursor: pointer;
+    }
+    .edu-sheet .slot.wide { min-width: 3.4em; }
+
+    /* The small calendar/clock button that opens a picker (screen only).
+       Only its icon is shown; the value appears in the slots. */
+    .tool-card .edu-sheet input.picker {
+      width: 1.9em;
+      height: 1.45em;
+      margin: 0 2px;
+      padding: 0;
+      color: transparent;
+      vertical-align: -0.2em;
+      background: #eef2ff;
+      border: 1px solid #b9c3e6;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .edu-sheet input.picker::-webkit-datetime-edit { display: none; }
+    .edu-sheet input.picker::-webkit-calendar-picker-indicator {
+      margin: 0 auto;
+      padding: 0;
+      cursor: pointer;
+    }
+    .edu-sheet input.picker:focus-visible { outline: 2px solid var(--accent); }
+
+    /* Circle-one choices (上午/下午, AM/PM, injection place) */
+    .edu-sheet .choice {
+      padding: 0 3px;
+      border: 1.5px solid transparent;
+      border-radius: 999px;
+      white-space: nowrap;   /* a circle split over two lines looks broken */
+      cursor: pointer;
+    }
+    .edu-sheet .choice:hover { background: #eef2ff; }
+    .edu-sheet .choice.is-on { border-color: currentColor; }
+    .edu-sheet .choice:focus-visible { outline: 2px solid var(--accent); }
+
+    .edu-sheet .indent { padding-left: 2.2em; }
+    .edu-sheet .heading-line { margin-top: 14px; }
+    .edu-sheet b.heading { font-size: 1.05em; }
+
+    /* A section left out of the printout: faded on screen */
+    .edu-sheet .omit-print {
+      opacity: 0.4;
+      outline: 1px dashed #999;
+      outline-offset: 4px;
+    }
+
+    .staff-choice {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      align-items: center;
+      font-size: 0.9rem;
+    }
+    .staff-choice label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+    .staff-choice input[type="radio"] { width: auto; accent-color: var(--accent); }
+    .staff-result { margin: 0; font-size: 0.9rem; font-weight: 500; }
+
+    /* ==========================================================
+       14. Due date & cycle milestone calculator (分頁 3)
+       ========================================================== */
+    .edc-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: 14px 24px;
+      padding: 16px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .edc-dates { display: flex; flex-direction: column; gap: 14px; }
+
+    .edc-controls fieldset {
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .edc-controls legend {
+      margin-bottom: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .ref-option {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+      padding: 7px 10px;
+      margin-bottom: 4px;
+      font-size: 0.95rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      cursor: pointer;
+    }
+
+    .ref-option:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .tool-card .ref-option input { width: auto; accent-color: var(--accent); }
+    .ref-option small { display: block; color: var(--text-muted); font-size: 0.8rem; }
+
+    .ms-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 12px;
+    }
+
+    .ms-card {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .ms-card .ms-title { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
+    .ms-card .ms-date  { font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ms-card .ms-rule  { font-size: 0.8rem; color: var(--text-muted); }
+
+    /* The milestone that is the date typed in */
+    .ms-card.is-ref { border-color: var(--accent); background: var(--accent-soft); }
+    .ms-card .ms-tag {
+      align-self: flex-start;
+      padding: 0 6px;
+      font-size: 0.72rem;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+    }
+
+    /* The due date stands out a little */
+    .ms-card.is-edc { border-color: var(--success); background: var(--success-soft); }
+
+    .ga-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .tool-card .ga-line { margin: 0; font-size: 1rem; color: var(--text); }
+    .ga-line strong { font-size: 1.15rem; }
+    .ga-line .ga-note { color: var(--text-muted); font-size: 0.85rem; }
+
+    .tool-card .edc-empty { color: var(--text-muted); }
+
+    /* ==========================================================
+       13. Printing
+       Only ONE instruction sheet is printed: the tab being
+       printed gets the class .print-target (set by
+       printSheetCard() in the script). Everything else is hidden:
+       the tab bar, the other tabs, the tab's own buttons, and
+       every staff box (which holds e.g. the estimated retrieval
+       time and must never be printed).
+       ========================================================== */
+    @media print {
+      @page { size: A4; margin: 12mm 14mm; }
+
+      * {
+        -webkit-print-color-adjust: exact;   /* keep red text and gray shading */
+        print-color-adjust: exact;
+      }
+
+      body { background: #fff; }
+
+      .app-bar,
+      .staff-box,
+      .tool-card:not(.print-target),
+      .print-target > :not(.tool-body),
+      .print-target .tool-body > :not(.edu-sheet),
+      .edu-sheet .omit-print,
+      .edu-sheet input.picker {
+        display: none !important;
+      }
+
+      /* Ctrl+P on the calculator tab: say how to print instead of
+         printing the calculator. */
+      body:not(.has-print-target) main::before {
+        content: "請切換到「取卵衛教單」或「植入衛教單」分頁，按該分頁的「列印」按鈕列印。";
+        display: block;
+        padding: 40mm 0;
+        font-size: 14pt;
+        text-align: center;
+      }
+
+      main { max-width: none; padding: 0; }
+
+      .print-target {
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+        transform: none !important;
+      }
+
+      .edu-sheet {
+        max-width: none;
+        padding: 0;
+        font-size: 11.5pt;
+        line-height: 1.55;
+        border: 0;
+        box-shadow: none;
+      }
+
+      .edu-sheet h3 { break-after: avoid; page-break-after: avoid; }
+      .edu-sheet h3.new-page { break-before: page; page-break-before: always; margin-top: 0; }
+
+      .edu-header input.blank { display: none; }
+      .edu-header .print-value {
+        display: inline-block;
+        min-width: 9em;
+        padding: 0 4px;
+        text-align: center;
+        border-bottom: 1px solid #000;
+      }
+      .edu-sheet li,
+      .edu-sheet p,
+      .edu-sheet .cb-line,
+      .edu-sheet .keep-together { break-inside: avoid; page-break-inside: avoid; }
+    }
+
+    @media (max-width: 700px) {
+      .app-bar, main { padding-left: 16px; padding-right: 16px; }
+      .edu-sheet { padding: 16px; }
+      .edc-controls { grid-template-columns: 1fr; }
+    }
+
+    /* ==========================================================
+       15. Phones and small tablets (mobile Chrome, Android & iOS)
+       Every rule here is "screen" only, so the A4 printout is
+       never affected. Aims:
+         - nothing wider than the screen (no sideways scrolling)
+         - one column for forms, grids and milestone cards
+         - tap targets at least 44px high
+         - text in fields at least 16px, so the browser does not
+           zoom in when a field is tapped
+       ========================================================== */
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+    @media screen and (max-width: 768px) {
+      body { overflow-x: clip; }   /* last-resort guard; keeps the sticky bar working */
+
+      /* Top bar: title above three equal tabs (long names wrap) */
+      .app-bar { padding: 10px 12px; gap: 8px; }
+      .app-bar h1 { font-size: 1.05rem; }
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+      }
+      .tabs button {
+        min-height: 44px;
+        padding: 6px 8px;
+        font-size: 0.92rem;
+        line-height: 1.25;
+      }
+
+      main { padding: 12px; }
+      .tool-card { padding: 14px; gap: 10px; min-width: 0; }
+      .tool-body, .tool-body > * { min-width: 0; }
+
+      /* Fields: 16px text (no zoom on tap) and 44px tall */
+      .tool-card select,
+      .tool-card input,
+      .tool-card textarea { font-size: 16px; min-height: 44px; }
+
+      .tool-card input[type="date"],
+      .tool-card input[type="time"],
+      .tool-card input[type="datetime-local"] {
+        display: block;
+        min-width: 0;
+        -webkit-appearance: none;   /* lets iOS size date fields like the others */
+        appearance: none;
+      }
+
+      .tool-card input[type="checkbox"],
+      .tool-card input[type="radio"] {
+        flex: none;
+        width: 22px;
+        height: 22px;
+        min-height: 0;
+        margin: 0;
+      }
+
+      /* Buttons: 44px tall, sharing the row */
+      .tool-card button { min-height: 44px; }
+      .button-row > button { flex: 1 1 auto; }
+
+      /* Staff boxes: one field per row */
+      .staff-box { padding: 12px; }
+      .staff-grid { grid-template-columns: minmax(0, 1fr); }
+      .staff-choice { gap: 0 20px; }
+      .staff-choice label,
+      label.staff-choice { min-height: 44px; gap: 10px; }
+      label.staff-choice { flex-wrap: nowrap; }   /* the trigger-section box stays beside its text */
+
+      /* The paper sheet: 16px text, roomier lines for tapping */
+      .edu-sheet {
+        padding: 14px 12px;
+        font-size: 16px;
+        line-height: 2.1;
+        overflow-wrap: anywhere;
+      }
+      .edu-header { flex-wrap: wrap; justify-content: flex-start; gap: 0 16px; }
+      .edu-sheet ol,
+      .edu-sheet ul { padding-left: 1.5em; }
+      .edu-sheet .indent { padding-left: 1.5em; }
+      /* Taller tap area (16px text + 2 × 14px = 44px), same layout */
+      .edu-sheet label { padding: 14px 0; }
+
+      .tool-card .edu-sheet input.blank { min-height: 0; padding: 3px 2px; }
+      .tool-card .edu-sheet input[type="checkbox"] {
+        width: 24px;
+        height: 24px;
+        margin: 0 4px 0 0;
+        vertical-align: -6px;
+      }
+      .tool-card .edu-sheet input.picker {
+        display: inline-block;   /* undo the "block" for date/time fields above */
+        width: 44px;
+        height: 44px;
+        min-height: 44px;
+        vertical-align: middle;
+      }
+      .edu-sheet .slot { padding: 4px 3px; }
+      .edu-sheet .pick-group { white-space: nowrap; }
+      .edu-sheet .choice {
+        display: inline-block;
+        padding: 10px 7px;
+        line-height: 1.4;
+      }
+
+      /* Calculator: one column */
+      .edc-controls { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+      .ref-option { min-height: 44px; align-items: center; padding: 10px 12px; }
+      .ms-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* Touch screens: iOS shows no calendar/clock icon in a date or
+       time field, and the sheet's picker buttons hide the field's
+       text, so they would look empty. Draw the icon ourselves and
+       let a tap anywhere on the button open the picker. */
+    @media screen and (pointer: coarse) {
+      .tool-card .edu-sheet input.picker {
+        position: relative;
+        -webkit-appearance: none;
+        appearance: none;
+        background: #eef2ff no-repeat center / 20px;
+      }
+      .tool-card .edu-sheet input.picker[type="date"] {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23334' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E");
+      }
+      .tool-card .edu-sheet input.picker[type="time"] {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23334' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+      }
+      .edu-sheet input.picker::-webkit-calendar-picker-indicator {
+        position: absolute;
+        inset: 0;
+        width: auto;
+        height: auto;
+        margin: 0;
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top bar: title and the three tabs (built by the script) -->
+  <header class="app-bar">
+    <h1>生殖醫學中心衛教單工具</h1>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="工具分頁"></nav>
+  </header>
+
+  <!-- One panel per tab, rendered by the script below -->
+  <main id="panels"></main>
+
+  <script>
+    /* ==========================================================
+       SHARED HELPERS (copied from dashboard.html)
+       ========================================================== */
+    // Small helper: a labelled number input.
+    function createNumberField(id) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "field";
+
+      const label = document.createElement("label");
+      label.htmlFor = id;
+
+      const input = document.createElement("input");
+      input.id = id;
+      input.type = "number";
+      input.step = "any";
+      input.inputMode = "decimal";
+      input.placeholder = "Enter a value";
+
+      wrapper.append(label, input);
+      return { wrapper, label, input };
+    }
+
+    function makeSecondaryButton(text) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-secondary";
+      btn.textContent = text;
+      return btn;
+    }
+
+    /* ==========================================================
+       TOOL: EGG RETRIEVAL & TRIGGER INSTRUCTION SHEET
+       (取卵與破卵針衛教單產生器)
+       The sheet text is copied word for word from 取卵.docx
+       (…\202612 ASRM分享\原始IVF計畫單\取卵.docx, 20 Dec 2026),
+       keeping its red text (.red), gray-shaded date blanks (.shade),
+       bold text, numbered/bulleted lists and its 9 checkboxes.
+       Every blank is an <input data-f="…">; nothing is saved.
+
+       Staff box (never printed): from the estimated retrieval time
+         破卵針  = retrieval − 36 h (adjustable)
+         炎達益  = the day after the trigger shot
+         報到    = retrieval date, retrieval time − 60 min (adjustable)
+         取卵後(___當天) = the retrieval date
+       All of these can still be edited by hand on the sheet.
+       The estimated retrieval time itself is only in the staff
+       box, which is hidden when printing (see CSS section 13).
+       ========================================================== */
+
+    // Static markup (no user data is ever inserted into it).
+    const EGG_SHEET_HTML = `
+      <table class="edu-frame">
+        <thead><tr><td>
+          <div class="edu-header">
+            <span>病歷號：<input class="blank w10" data-f="mrn" aria-label="病歷號" /><span class="print-value" data-mirror="mrn"></span></span>
+            <span>姓名：<input class="blank w10" data-f="name" aria-label="姓名" /><span class="print-value" data-mirror="name"></span></span>
+          </div>
+        </td></tr></thead>
+        <tbody><tr><td>
+          <p class="cb-line"><label><input type="checkbox" data-f="anes" /> 麻醉訪視：請先於<span class="red">第一醫療大樓6樓</span>麻醉科完成麻醉訪視</label></p>
+
+          <h3>破卵針施打</h3>
+          <ol>
+            <li>買藥地點與時間：院內/醫院外指定藥局 (見藥卡)。</li>
+            <li>藥物須於<b>冰塊上攜帶、冰箱冷藏保存</b> (勿冷凍、勿高溫)。</li>
+            <li>注射時間：<span class="shade"><input class="blank w3" data-f="trigY" aria-label="注射年" /> 年 <input class="blank w2" data-f="trigM" aria-label="注射月" /> 月 <input class="blank w2" data-f="trigD" aria-label="注射日" /> 日 星期 <input class="blank w1" data-f="trigW" aria-label="注射星期" /> <input class="blank w2" data-f="trigH" aria-label="注射時（24小時制）" /> 時 <input class="blank w2" data-f="trigMin" aria-label="注射分" /> 分</span> ±10分鐘內完成 (晚上才能破卵勿提早！)</li>
+            <li>接受注射地點：<label><input type="checkbox" data-f="selfInject" /> 自行注射</label>；<label>或於 <input type="checkbox" data-f="elsewhere" aria-label="於其他地點接受注射" /></label><input class="blank w10" data-f="injectPlace" aria-label="注射地點" /> 接受注射 (攜帶「此單」與「已繳費之注射單據」)。</li>
+            <li>劑量及途徑：</li>
+          </ol>
+          <p class="cb-line"><label><input type="checkbox" data-f="ovidrel" /> 克得諾 Ovidrel (盒裝)：</label><input class="blank w4" data-f="ovidrelMcg" aria-label="Ovidrel 劑量 mcg" /> mcg (250 mcg/支；<input class="blank w2" data-f="ovidrelVials" aria-label="Ovidrel 支數" />支)；皮下注射(SC)，下腹部(左或右)</p>
+          <p class="cb-line"><label><input type="checkbox" data-f="decapeptyl" /> 弟凱得 Decapeptyl：0.2 mg (0.1 mg/支；2 支)；皮下注射(SC)，左下腹與右下腹各 1 支</label></p>
+
+          <h3>破卵後用藥</h3>
+          <ul>
+            <li>破卵後：於 <span class="shade"><input class="blank w3" data-f="aftY" aria-label="炎達益年" /> 年 <input class="blank w2" data-f="aftM" aria-label="炎達益月" /> 月 <input class="blank w2" data-f="aftD" aria-label="炎達益日" /> 日</span> 三餐隨餐各兩顆「<span class="red">炎達益</span>」！(若不適可減為一顆)</li>
+            <li>「破」卵後下腹更為腫脹或下墜感為正常現象，即日起「勿劇烈運動」以避免卵巢扭轉。</li>
+          </ul>
+
+          <h3>取卵</h3>
+          <ul>
+            <li>前一天晚上 12 點後禁食：手術前 8 小時不吃東西、不喝水。</li>
+            <li>報到地點及時間：<span class="red">第一醫療大樓6F生殖中心</span>，<span class="shade"><input class="blank w3" data-f="ciY" aria-label="報到年" /> 年 <input class="blank w2" data-f="ciM" aria-label="報到月" /> 月 <input class="blank w2" data-f="ciD" aria-label="報到日" /> 日上午 <input class="blank w2" data-f="ciH" aria-label="報到時" /> 時 <input class="blank w2" data-f="ciMin" aria-label="報到分" /> 分</span>報到，開始術前必行程序 (術前準備→取卵手術→術後觀察，全程預計3-6小時，依個別狀況可能有差異)。</li>
+            <li>報到時交：<span class="red">Cefa信華注射液</span>(玻璃瓶藍蓋子，室溫儲存，術前預防性抗生素) 1 支給<span class="red">生殖中心</span>。</li>
+            <li>文獻曾提及之「取卵風險」：包括細菌感染、內出血、腸子等臟器受損。若有劇烈腹痛、發燒、心悸、頭暈等不適，請至本院急診就醫。</li>
+            <li>術後觀察期間若另有用藥 (視個人狀況而定)，會先請陪病者代繳費用領藥；其它費用則可待本人術後觀察完畢，離院前再處理。</li>
+          </ul>
+          <p class="cb-line"><label><input type="checkbox" data-f="spermDay" /> 先生當天取精：夫妻雙方務必攜帶<b>「身份證」正本</b>。</label><br />
+            <label><input type="checkbox" data-f="spermLabel" /> 並請告知先生：在每次取精 前後 皆務必確認精液標本瓶上有太太的姓名！</label></p>
+          <p class="cb-line"><label><input type="checkbox" data-f="language" /> 夫妻任一方若有聽或看不懂中文，或無法書寫繁體字，請載明</label> <input class="blank w14" data-f="languageNote" aria-label="語言或書寫註記" /> 。</p>
+          <p class="cb-line"><label><input type="checkbox" data-f="uroSperm" /> 泌尿科手術取精者：先生相關細節請依照泌尿科指示。</label></p>
+
+          <h3 class="new-page">取卵後</h3>
+          <p>以下藥物均為「取卵後(<input class="blank w5" data-f="postDay" aria-label="取卵後開始用藥日" />當天)」開始使用：</p>
+          <ol>
+            <li>抗生素：<label><input type="checkbox" data-f="abxDoxy" /> <span class="red">Doxynin 100mg/cap 得喜寧</span></label> / <label><input type="checkbox" data-f="abxCeph" /> <span class="red">Cephanmycin 適汎黴素膠囊</span></label>  口服 3 天/每日 <input class="blank w2" data-f="abxTimes" aria-label="抗生素每日次數" /> 次/每次 <input class="blank w2" data-f="abxCaps" aria-label="抗生素每次粒數" /> 粒 (必須按藥袋指示服完)</li>
+            <li>軟便胃藥：氧化鎂 Mag Oxide：口服 3 天/每日 4 次/每次 1 粒 (使解便不需用力；腹瀉可減量)</li>
+            <li>止痛藥： <span class="red">Acetal 愛舒疼</span>口服 3 天/每日 4 次/每次 1 粒 (此藥不會成癮，有痛即可服用請勿忍耐；<b>若有此藥無法減輕的腹痛，請至本院急診就醫並通知</b><b class="red">官方LINE</b>)。</li>
+          </ol>
+          <p class="cb-line"><label><input type="checkbox" data-f="dostinex" /> 過乳降 Dostinex (若&gt;15顆卵)：取卵日起每晚一顆，連續8天。</label></p>
+          <p class="cb-line"><label><input type="checkbox" data-f="fertCall" /> 取卵後隔天線上聯絡受精情形，視胚胎狀況決定冷凍日與值得冷凍之胚胎數目。</label></p>
+          <p>《先計劃何時植入胚胎，以決定冷凍幾個月、並安排植入胚胎前之子宮鏡或停經針》</p>
+          <ul>
+            <li>取卵後可多喝<span class="red">加水</span>稀釋 1:1 之運動飲料幫忙消腹脹，取卵&gt;15顆者請每天量體重並注意尿量，若每天體重上升大於1kg/天、或尿量明顯減少，則需住院打點滴較安全，待MC來腹脹方能全消。</li>
+            <li>取卵後 6-16 天 MC 會來 (該次MC量可能比平常多)，在MC來以前可能腹部較漲 (卵量愈多，漲感愈強)，MC結束後可回復運動。</li>
+          </ul>
+        </td></tr></tbody>
+      </table>`;
+
+    const EGG_DEFAULT_TRIGGER_HOURS  = 36;   // retrieval − 36 h = trigger shot
+    const EGG_DEFAULT_CHECKIN_MINUTES = 60;  // check in 60 min before retrieval
+    const OVIDREL_MCG_PER_VIAL = 250;
+    const WEEKDAY_ZH = ["日", "一", "二", "三", "四", "五", "六"];
+
+    // "2026-12-22T08:30" (from <input type="datetime-local">) → local Date
+    function parseLocalDateTime(value) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value || "");
+      if (!m) return null;
+      return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    }
+
+    function renderEggSheetTool(container, toolId) {
+      // --- Staff-only box (hidden when printing) ---
+      const staff = document.createElement("section");
+      staff.className = "staff-box";
+      staff.setAttribute("aria-label", "醫護試算區");
+
+      const staffTitle = document.createElement("h3");
+      staffTitle.textContent = "醫護試算區 — 列印時自動隱藏";
+
+      const staffGrid = document.createElement("div");
+      staffGrid.className = "staff-grid";
+
+      const retrieval = createNumberField(`${toolId}-retrieval`);
+      retrieval.label.textContent = "預計取卵時間";
+      retrieval.input.type = "datetime-local";
+      retrieval.input.step = 300;
+
+      const triggerHours = createNumberField(`${toolId}-hours`);
+      triggerHours.label.textContent = "破卵針在取卵前幾小時";
+      Object.assign(triggerHours.input, { min: 1, max: 72, step: 0.5 });
+
+      const checkinMinutes = createNumberField(`${toolId}-checkin`);
+      checkinMinutes.label.textContent = "報到在取卵前幾分鐘";
+      Object.assign(checkinMinutes.input, { min: 0, max: 600, step: 5 });
+      triggerHours.input.placeholder = String(EGG_DEFAULT_TRIGGER_HOURS);
+      checkinMinutes.input.placeholder = String(EGG_DEFAULT_CHECKIN_MINUTES);
+
+      const yearField = document.createElement("div");
+      yearField.className = "field";
+      const yearLabel = document.createElement("label");
+      yearLabel.htmlFor = `${toolId}-year`;
+      yearLabel.textContent = "年份寫法";
+      const yearSelect = document.createElement("select");
+      yearSelect.id = `${toolId}-year`;
+      for (const [value, text] of [["roc", "民國 (例：115)"], ["ad", "西元 (例：2026)"]]) {
+        yearSelect.append(new Option(text, value));
+      }
+      yearField.append(yearLabel, yearSelect);
+
+      staffGrid.append(retrieval.wrapper, triggerHours.wrapper, checkinMinutes.wrapper, yearField);
+
+      const staffNote = document.createElement("p");
+      staffNote.className = "field-hint";
+      staffNote.textContent =
+        "輸入預計取卵時間後，自動帶入破卵針注射時間（24 小時制）、炎達益日期、報到日期與時間，以及「取卵後(___當天)」。" +
+        "帶入後仍可直接在衛教單上修改。預計取卵時間不會出現在列印或 PDF 上。";
+
+      const warnings = document.createElement("ul");
+      warnings.className = "staff-warnings";
+      warnings.setAttribute("role", "status");
+      warnings.hidden = true;
+
+      staff.append(staffTitle, staffGrid, staffNote, warnings);
+
+      // --- Buttons ---
+      const buttons = document.createElement("div");
+      buttons.className = "button-row";
+      const printButton = document.createElement("button");
+      printButton.type = "button";
+      printButton.textContent = "列印衛教單 (Print / PDF)";
+      const resetButton = makeSecondaryButton("清除重填 (Reset)");
+      buttons.append(printButton, resetButton);
+
+      // --- The instruction sheet ---
+      const sheet = document.createElement("div");
+      sheet.className = "edu-sheet";
+      sheet.lang = "zh-Hant";
+      sheet.innerHTML = EGG_SHEET_HTML;   // constant markup, see above
+      const f = (name) => sheet.querySelector(`[data-f="${name}"]`);
+      for (const input of sheet.querySelectorAll("input.blank")) input.autocomplete = "off";
+
+      // 病歷號／姓名: copy into the plain-text spans used when printing.
+      const syncHeader = () => {
+        for (const span of sheet.querySelectorAll("[data-mirror]")) {
+          span.textContent = f(span.dataset.mirror).value;
+        }
+      };
+      f("mrn").addEventListener("input", syncHeader);
+      f("name").addEventListener("input", syncHeader);
+
+      container.append(staff, buttons, sheet);
+
+      // --- Filling in dates from the retrieval time ---
+      const yearText = (d) => String(yearSelect.value === "roc" ? d.getFullYear() - 1911 : d.getFullYear());
+      const pad2 = (n) => String(n).padStart(2, "0");
+
+      // Fills the 年/月/日 (and optionally 星期, 時, 分) blanks of one line.
+      function fillDate(prefix, d, { weekday = false, time = false } = {}) {
+        f(`${prefix}Y`).value = yearText(d);
+        f(`${prefix}M`).value = d.getMonth() + 1;
+        f(`${prefix}D`).value = d.getDate();
+        if (weekday) f(`${prefix}W`).value = WEEKDAY_ZH[d.getDay()];
+        if (time) {
+          f(`${prefix}H`).value = d.getHours();
+          f(`${prefix}Min`).value = pad2(d.getMinutes());
+        }
+      }
+
+      function recalculate() {
+        const start = parseLocalDateTime(retrieval.input.value);
+        const hours = Number(triggerHours.input.value);
+        const minutes = Number(checkinMinutes.input.value);
+        if (start && hours > 0 && minutes >= 0) {
+          // 破卵針: retrieval time minus the offset (36 h by default)
+          const trigger = new Date(start.getTime() - hours * 3600 * 1000);
+          fillDate("trig", trigger, { weekday: true, time: true });
+
+          // 炎達益: starts the calendar day after the trigger shot
+          const nextDay = new Date(trigger.getFullYear(), trigger.getMonth(), trigger.getDate() + 1);
+          fillDate("aft", nextDay);
+
+          // 報到: on the retrieval day, some minutes before retrieval
+          const checkin = new Date(start.getTime() - minutes * 60 * 1000);
+          fillDate("ci", checkin, { time: true });
+
+          // 取卵後(___當天): the retrieval date, e.g. 12/22
+          f("postDay").value = `${start.getMonth() + 1}/${start.getDate()}`;
+        }
+        updateWarnings();
+      }
+
+      // Gentle on-screen warnings, based on what is on the sheet now
+      // (so they also follow hand edits). Shown only in the staff box.
+      function updateWarnings() {
+        const messages = [];
+        const hourOf = (name) => {
+          const text = f(name).value.trim();
+          return /^\d{1,2}$/.test(text) ? Number(text) : null;
+        };
+        const timeText = (h, m) => `${h} 時 ${f(m).value || "00"} 分`;
+
+        const trigHour = hourOf("trigH");
+        if (trigHour !== null && (trigHour < 17 || trigHour > 23)) {
+          messages.push(`破卵針注射時間為 ${timeText(trigHour, "trigMin")}，不在晚上。衛教單註明「晚上才能破卵勿提早！」，請確認取卵時間或時數。`);
+        }
+        const ciHour = hourOf("ciH");
+        if (ciHour !== null && ciHour >= 12) {
+          messages.push(`報到時間為 ${timeText(ciHour, "ciMin")}，不在上午，但衛教單上印的是「上午」。`);
+        }
+        const start = parseLocalDateTime(retrieval.input.value);
+        if (start) {
+          const checkin = new Date(start.getTime() - Number(checkinMinutes.input.value || 0) * 60000);
+          if (checkin.getDate() !== start.getDate()) {
+            messages.push("報到時間落在取卵前一天，請確認報到時間。");
+          }
+        }
+
+        warnings.replaceChildren(...messages.map((text) => {
+          const li = document.createElement("li");
+          li.textContent = text;
+          return li;
+        }));
+        warnings.hidden = messages.length === 0;
+      }
+
+      for (const input of [retrieval.input, triggerHours.input, checkinMinutes.input, yearSelect]) {
+        input.addEventListener("input", recalculate);
+        input.addEventListener("change", recalculate);
+      }
+      for (const name of ["trigH", "trigMin", "ciH", "ciMin"]) {
+        f(name).addEventListener("input", updateWarnings);
+      }
+
+      // --- Linked fields on the sheet ---
+      // Ovidrel: choosing the number of vials fills in mcg (250 mcg/支)
+      // and ticks Ovidrel; the mcg can still be changed by hand.
+      f("ovidrelVials").addEventListener("input", () => {
+        const vials = Number(f("ovidrelVials").value);
+        if (vials > 0) {
+          f("ovidrelMcg").value = vials * OVIDREL_MCG_PER_VIAL;
+          f("ovidrel").checked = true;
+        }
+      });
+
+      // Pairs where ticking one unticks the other.
+      function makeExclusive(a, b) {
+        f(a).addEventListener("change", () => { if (f(a).checked) f(b).checked = false; });
+        f(b).addEventListener("change", () => { if (f(b).checked) f(a).checked = false; });
+      }
+      makeExclusive("selfInject", "elsewhere");   // 自行注射 / 或於 ___ 接受注射
+      makeExclusive("abxDoxy", "abxCeph");        // 得喜寧 / 適汎黴素
+
+      // Typing a place or a language note ticks its box.
+      f("injectPlace").addEventListener("input", () => {
+        if (f("injectPlace").value.trim()) {
+          f("elsewhere").checked = true;
+          f("selfInject").checked = false;
+        }
+      });
+      f("languageNote").addEventListener("input", () => {
+        if (f("languageNote").value.trim()) f("language").checked = true;
+      });
+
+      // --- Print and reset ---
+      printButton.addEventListener("click", () => {
+        const mrn = f("mrn").value.trim();
+        printSheetCard(container.closest(".tool-card"), mrn ? `取卵與破卵針衛教單_${mrn}` : "取卵與破卵針衛教單");
+      });
+
+      function resetAll() {
+        for (const input of sheet.querySelectorAll("input")) {
+          if (input.type === "checkbox") input.checked = false;
+          else input.value = "";
+        }
+        retrieval.input.value = "";
+        triggerHours.input.value = EGG_DEFAULT_TRIGGER_HOURS;
+        checkinMinutes.input.value = EGG_DEFAULT_CHECKIN_MINUTES;
+        yearSelect.value = "roc";
+        syncHeader();
+        updateWarnings();
+      }
+
+      resetButton.addEventListener("click", () => {
+        if (confirm("清除衛教單上所有填寫內容，重新填寫？")) {
+          resetAll();
+          f("mrn").focus();
+        }
+      });
+
+      resetAll();
+    }
+
+
+    /* ==========================================================
+       SHARED: PRINTING ONE INSTRUCTION SHEET
+       The open sheet tab always has the class .print-target, and
+       <body> has .has-print-target (set by selectTab() below); the
+       print CSS (section 13) hides everything else, staff boxes
+       included. On the calculator tab neither class is set, so
+       Ctrl+P prints a short "use a sheet tab" message.
+
+       The classes stay on while the tab is open, instead of being
+       added just for the print dialog: on phones, Chrome can fire
+       "afterprint" as soon as its print screen opens, before the
+       PDF is made, which would otherwise print the wrong page.
+       ========================================================== */
+    function markPrintTarget(card) {
+      for (const other of document.querySelectorAll(".print-target")) other.classList.remove("print-target");
+      card.classList.add("print-target");
+      document.body.classList.add("has-print-target");
+    }
+
+    function clearPrintTarget() {
+      for (const card of document.querySelectorAll(".print-target")) card.classList.remove("print-target");
+      document.body.classList.remove("has-print-target");
+    }
+
+    function printSheetCard(card, fileTitle) {
+      const previousTitle = document.title;
+      document.title = fileTitle;   // the suggested PDF file name
+      markPrintTarget(card);
+      // Put the page title back a little after printing (see above
+      // for why "afterprint" can come early on phones).
+      window.addEventListener("afterprint", () => {
+        setTimeout(() => { document.title = previousTitle; }, 1500);
+      }, { once: true });
+      window.print();
+    }
+
+    /* ==========================================================
+       TOOL: EMBRYO TRANSFER & MEDICATION INSTRUCTION SHEET
+       (胚胎植入與用藥衛教單產生器)
+       The sheet text is copied word for word from 植入.docx (in
+       this folder, 20 Dec 2026): red text (.red), underlines (<u>),
+       bold, lists, its 10 picture checkboxes and its □ boxes.
+       Two picture checkboxes in the Word file stand alone on empty
+       lines with no text; they are left out.
+
+       Blanks:
+         input.blank      typed blanks (doses, counts, notes)
+         input.picker     a date/time picker, shown as a small icon;
+                          its value is written into the matching
+                          .slot blanks, e.g. ___月___日 (see EtSlots)
+         .choice          circle-one words (上午/下午, AM/PM, place)
+
+       Staff box (never printed):
+         驗孕日 = transfer date + 11 days (D3) or + 9 days (D5),
+                  i.e. embryo day 14. Editable on the sheet.
+         同步代入黃體素開始日 copies one date into 第二階段 start,
+                  得胎隆, 優潔通, 陰道塞藥 and 黃體素油針; each can
+                  then be changed on its own.
+       ========================================================== */
+
+    // Small builders for the static sheet markup (no user data).
+    const etPick  = (id, type, label) => `<input type="${type}" class="picker" data-pick="${id}" aria-label="${label}" title="${label}" />`;
+    const etSlot  = (slot, wide = false) => `<span class="slot${wide ? " wide" : ""}" data-slot="${slot}"></span>`;
+    const etBlank = (name, width, label) => `<input class="blank ${width}" data-f="${name}" aria-label="${label}" />`;
+    const etBox   = (name, label) => `<input type="checkbox" data-f="${name}" aria-label="${label}" />`;
+    const etPickOne = (group, value, text) => `<span class="choice" data-group="${group}" data-v="${value}" role="button" tabindex="0" aria-pressed="false">${text}</span>`;
+    // ___月___日 filled from one date picker
+    // (Each is wrapped in .pick-group so, on phones, the icon stays on
+    // the same line as its blanks; see CSS section 15.)
+    const etMonthDay = (id, label) => `<span class="pick-group">${etPick(id, "date", label)}${etSlot(`${id}.m`)}月${etSlot(`${id}.d`)}日</span>`;
+    // ___:___ filled from one time picker (h12: 12-hour clock)
+    const etTime = (id, label, h12 = false) => `<span class="pick-group">${etPick(id, "time", label)}${etSlot(`${id}.${h12 ? "h12" : "h"}`)}:${etSlot(`${id}.mm`)}</span>`;
+
+    const ET_SHEET_HTML = `
+      <table class="edu-frame">
+        <thead><tr><td>
+          <div class="edu-header">
+            <span>病歷號 : <input class="blank w10" data-f="mrn" aria-label="病歷號" /><span class="print-value" data-mirror="mrn"></span></span>
+            <span>姓名 : <input class="blank w10" data-f="name" aria-label="姓名" /><span class="print-value" data-mirror="name"></span></span>
+          </div>
+        </td></tr></thead>
+        <tbody><tr><td>
+          <h3>解凍或植入日</h3>
+          <ul>
+            <li>當天夫妻雙方親自攜帶「個人身份證(正本)」<br />於 ${etTime("thaw", "解凍手續時間")} 至<span class="red">第一醫療大樓6樓</span>生殖醫學中心，辦理解凍胚胎手續，或拍正本正反面上傳官方line</li>
+          </ul>
+
+          <h3>植入日</h3>
+          <ul>
+            <li>植入日當天早上「該用的藥」、「該塞的藥」依醫囑使用。</li>
+            <li><span class="red">植入前一天中午前於第一醫療大樓</span> 1 樓抽血，抽血後<span class="red">通知官方LINE </span>。</li>
+            <li>當天攜帶500c.c.水瓶，於 ${etPickOne("ciAmPm", "am", "上午")}/${etPickOne("ciAmPm", "pm", "下午")} ${etTime("checkin", "植入日報到時間", true)}至生殖醫學中心報到。<br />報到後開始喝水脹尿。植入後<span class="red">休息15分鐘即</span>可離院。</li>
+            <li>植入後禁：木瓜、麻油、薏仁、非經合格中醫師所開立之中藥。<br />即日起服用白藜蘆醇、褪黑激素、聖潔莓者請停止使用。</li>
+            <li>植入後可日常活動，但停止運動。</li>
+          </ul>
+
+          <h3>第一階段用藥</h3>
+          <p>自${etMonthDay("s1", "第一階段用藥開始日")}起每天使用</p>
+          <p class="cb-line"><label>${etBox("s1Estrade", "益斯得")}益斯得 (Estrade)：口服，每日2次、每次</label>${etBlank("s1EstradeDose", "w2", "益斯得每次粒數")}粒</p>
+          <p class="cb-line"><label>${etBox("s1Bokey", "伯基")}伯基(Bokey): 口服，每日1次、每次1粒</label></p>
+          <p class="cb-line"><label>${etBox("s1Filgrastim", "惠爾血添注射劑")}惠爾血添注射劑 150 (Filgrastim 150 mcg): </label></p>
+
+          <div class="trigger-block">
+            <h3>(取卵日)破卵針施打 (克得諾 Ovidrel)+ (${etBlank("decapCount", "w2", "Decapeptyl 支數")}支Decapeptyl弟凱得)</h3>
+            <ol>
+              <li>開藥地點與時間：院內 (須於晚上 8:30 前)</li>
+              <li>藥物須於冰塊上攜帶、冰箱冷藏保存 (勿冷凍、勿高溫)</li>
+              <li>注射時間：${etPick("trigDate", "date", "破卵針注射日期")}${etSlot("trigDate.y", true)}年${etSlot("trigDate.m")}月${etSlot("trigDate.d")}日 晚上${etTime("trigTime", "破卵針注射時間（晚上）", true)} ( ${etTime("trigTime2", "括號內時間", true)} ${etPickOne("trigAmPm", "am", "AM 早上")} / ${etPickOne("trigAmPm", "pm", "PM 晚上")} )</li>
+              <li>注射地點：${etPickOne("trigPlace", "self", "自行注射")} / 或攜帶「此單」與「已繳費之注射單據」+健保卡或身分證 至<span class="red">${etPickOne("trigPlace", "ward", "6F產房")} / ${etPickOne("trigPlace", "room", "第一醫療大樓1樓注射室")}施打</span></li>
+              <li>注射劑量及途徑：克得諾 Ovidrel 250mcg (250mcg/支，1支)<b> +</b>(${etBlank("decapCount2", "w2", "Decapeptyl 支數")}支Decapeptyl弟凱得)，SC下腹部(左或右)皮下注射</li>
+              <li>注射完畢請傳訊息通知<span class="red">官方LINE</span>「破卵針${etBlank("trigDoneShot", "w3", "破卵針名稱")}針已於${etBlank("trigDoneTime", "w4", "注射完畢時間")}注射完畢」</li>
+            </ol>
+          </div>
+
+          <h3>第二階段用藥</h3>
+          <p>自 ${etMonthDay("s2", "第二階段用藥開始日")} 起，每天按以下用藥<b><u>直到驗孕</u></b></p>
+          <p>✱ 下列藥物 克得諾 Ovidrel 須<u>冷藏</u>，其它皆為<u>室溫陰涼乾燥處儲存</u>即可。</p>
+          <p class="cb-line"><label>${etBox("s2Estrade", "益斯得")} 益斯得 (Estrade)：繼續口服，每日 2 次、每次</label>${etBlank("s2EstradeDose", "w2", "益斯得每次粒數")}粒</p>
+          <p class="cb-line"><label>${etBox("s2Duph", "得胎隆")} 得胎隆 (Duphaston)：</label>自${etMonthDay("duph", "得胎隆開始日")}起，<u>12PM/20PM</u> 各${etBlank("duphCount", "w2", "得胎隆顆數")}顆。</p>
+          <p class="cb-line"><label>${etBox("s2Utro", "優潔通")} 優潔通 (Utrogestan)：</label>自${etMonthDay("utro", "優潔通開始日")}起，睡前${etBlank("utroCount", "w2", "優潔通顆數")}顆。</p>
+          <ul><li>陰道塞藥：自${etMonthDay("vag", "陰道塞藥開始日")}起開始使用 (先向醫師/諮詢師學習)。</li></ul>
+          <p class="cb-line"><label>${etBox("s2Crinone", "Crinone")} Crinone (快孕隆，凝膠)：每天<u>8AM/16PM</u>塞一支，塞後<span class="red">躺15分鐘後</span>即可走動幫助吸收。</label></p>
+          <p class="cb-line"><label>${etBox("s2Bokey", "伯基")} <span class="red">伯基 (Bokey)</span>：</label>自${etMonthDay("bokey", "伯基開始日")}起每天早上隨餐口服 1 粒，直至驗孕/產檢醫師決定</p>
+          <div class="keep-together">
+            <p class="cb-line"><label>${etBox("s2Arixtra", "愛栓通")} 愛栓通 (Arixtra)：</label>自${etMonthDay("arixtra", "愛栓通開始日")}起每天固定時段(不拘)，下腹部(左或右輪流)皮下注射</p>
+            <p class="indent">首次請持「此單」與「已繳費之注射單據」至<span class="red">6F生殖中心 / 第一醫療大樓1樓注射室</span>施打，後自行施打直到驗孕</p>
+          </div>
+          <p class="cb-line"><label>${etBox("s2Ovidrel", "克得諾")} 克得諾 (Ovidrel)：</label>於${etPick("ovi1", "date", "克得諾第 1 次日期")}${etSlot("ovi1.md", true)}、${etPick("ovi2", "date", "克得諾第 2 次日期")}${etSlot("ovi2.md", true)}、${etPick("ovi3", "date", "克得諾第 3 次日期")}${etSlot("ovi3.md", true)}固定時段(不拘)注射「1/3針」克得諾，下腹部(左或右) SC 皮下注射。</p>
+          <p class="cb-line"><label>${etBox("s2Prog", "黃體素油針")} 黃體素油針 (Progesterone)：</label>自${etMonthDay("prog", "黃體素油針開始日")}起每天固定時段(不拘)，${etBlank("progMg", "w3", "黃體素 mg")}mg(25mg/支，${etBlank("progVials", "w2", "黃體素支數")}支，抽成一針)，IM 肌肉注射。</p>
+
+          <p class="heading-line"><b class="heading">驗孕日</b>(${etMonthDay("test", "驗孕日")} 週${etSlot("test.w")})(此時或之前驗尿不準)</p>
+          <ul>
+            <li>當天 ${etTime("blood", "驗孕日抽血時間")} 前於<span class="red">第一醫療大樓</span>1樓抽血，1.5小時後於2樓婦產科門診 /6F生殖醫學中心看報告</li>
+          </ul>
+        </td></tr></tbody>
+      </table>`;
+
+    const ET_TEST_DAY_OFFSET = { D3: 11, D5: 9 };   // transfer → embryo day 14
+    const PROGESTERONE_MG_PER_VIAL = 25;
+    // Dates filled by "同步代入黃體素開始日"
+    const ET_SYNC_PICKERS = ["s2", "duph", "utro", "vag", "prog"];
+    // Picking a medication's date by hand ticks its box.
+    const ET_PICKER_BOX = {
+      duph: "s2Duph", utro: "s2Utro", vag: "s2Crinone", bokey: "s2Bokey",
+      arixtra: "s2Arixtra", ovi1: "s2Ovidrel", ovi2: "s2Ovidrel", ovi3: "s2Ovidrel", prog: "s2Prog",
+    };
+
+    function renderEmbryoTransferTool(container, toolId) {
+      // --- Staff-only box (hidden when printing) ---
+      const staff = document.createElement("section");
+      staff.className = "staff-box";
+      staff.setAttribute("aria-label", "醫護設定區");
+
+      const staffTitle = document.createElement("h3");
+      staffTitle.textContent = "醫護設定區 — 列印時自動隱藏";
+
+      // Row 1: transfer date, D3/D5 → pregnancy test date
+      const transfer = createNumberField(`${toolId}-transfer`);
+      transfer.label.textContent = "植入日期";
+      transfer.input.type = "date";
+      transfer.input.placeholder = "";
+
+      const dayChoice = document.createElement("div");
+      dayChoice.className = "field";
+      const dayLabel = document.createElement("label");
+      dayLabel.textContent = "胚胎天數";
+      const dayRow = document.createElement("div");
+      dayRow.className = "staff-choice";
+      dayRow.setAttribute("role", "radiogroup");
+      dayRow.setAttribute("aria-label", "胚胎天數");
+      const dayRadios = {};
+      for (const day of ["D3", "D5"]) {
+        const label = document.createElement("label");
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = `${toolId}-day`;
+        radio.value = day;
+        dayRadios[day] = radio;
+        label.append(radio, `${day} 植入`);
+        dayRow.append(label);
+      }
+      dayChoice.append(dayLabel, dayRow);
+
+      const yearField = document.createElement("div");
+      yearField.className = "field";
+      const yearLabel = document.createElement("label");
+      yearLabel.htmlFor = `${toolId}-year`;
+      yearLabel.textContent = "破卵針「___年」寫法";
+      const yearSelect = document.createElement("select");
+      yearSelect.id = `${toolId}-year`;
+      for (const [value, text] of [["roc", "民國 (例：115)"], ["ad", "西元 (例：2026)"]]) {
+        yearSelect.append(new Option(text, value));
+      }
+      yearField.append(yearLabel, yearSelect);
+
+      // Row 2: progesterone sync date + button
+      const syncDate = createNumberField(`${toolId}-sync`);
+      syncDate.label.textContent = "黃體素同步開始日";
+      syncDate.input.type = "date";
+      syncDate.input.placeholder = "";
+
+      const syncButtonField = document.createElement("div");
+      syncButtonField.className = "field";
+      const syncSpacer = document.createElement("label");
+      syncSpacer.textContent = "\u00a0";
+      syncSpacer.setAttribute("aria-hidden", "true");
+      const syncButton = makeSecondaryButton("同步代入黃體素開始日");
+      syncButtonField.append(syncSpacer, syncButton);
+
+      const grid = document.createElement("div");
+      grid.className = "staff-grid";
+      grid.append(transfer.wrapper, dayChoice, yearField, syncDate.wrapper, syncButtonField);
+
+      // Include the "(取卵日)破卵針施打" block when printing?
+      const includeRow = document.createElement("label");
+      includeRow.className = "staff-choice";
+      const includeTrigger = document.createElement("input");
+      includeTrigger.type = "checkbox";
+      includeRow.append(includeTrigger, "列印時包含「(取卵日)破卵針施打」區塊");
+
+      const result = document.createElement("p");
+      result.className = "staff-result";
+      result.setAttribute("role", "status");
+
+      const staffNote = document.createElement("p");
+      staffNote.className = "field-hint";
+      staffNote.textContent =
+        "衛教單上的日期與時間請按旁邊的小日曆／時鐘選取；「上午/下午」「AM/PM」及注射地點請點選圈起。" +
+        "同步代入後，每項藥物的日期仍可個別修改。";
+
+      staff.append(staffTitle, grid, includeRow, result, staffNote);
+
+      // --- Buttons ---
+      const buttons = document.createElement("div");
+      buttons.className = "button-row";
+      const printButton = document.createElement("button");
+      printButton.type = "button";
+      printButton.textContent = "列印植入衛教單 (Print / PDF)";
+      const resetButton = makeSecondaryButton("清除重填 (Reset)");
+      buttons.append(printButton, resetButton);
+
+      // --- The instruction sheet ---
+      const sheet = document.createElement("div");
+      sheet.className = "edu-sheet";
+      sheet.lang = "zh-Hant";
+      sheet.innerHTML = ET_SHEET_HTML;   // constant markup, see above
+      container.append(staff, buttons, sheet);
+
+      const f = (name) => sheet.querySelector(`[data-f="${name}"]`);
+      const picker = (id) => sheet.querySelector(`[data-pick="${id}"]`);
+      for (const input of sheet.querySelectorAll("input.blank")) input.autocomplete = "off";
+
+      // --- Writing picker values into their ___ slots ---
+      const pad2 = (n) => String(n).padStart(2, "0");
+      const parseDate = (value) => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+        return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+      };
+      const toDateValue = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+      // The text for each part of a picker's value, by slot name.
+      function slotTexts(input) {
+        if (!input.value) return {};
+        if (input.type === "date") {
+          const d = parseDate(input.value);
+          if (!d) return {};
+          return {
+            y: String(yearSelect.value === "roc" ? d.getFullYear() - 1911 : d.getFullYear()),
+            m: String(d.getMonth() + 1),
+            d: String(d.getDate()),
+            w: WEEKDAY_ZH[d.getDay()],
+            md: `${d.getMonth() + 1}/${d.getDate()}`,
+          };
+        }
+        const [h, mm] = input.value.split(":").map(Number);   // type="time", 24-hour
+        return { h: String(h), h12: String(h % 12 === 0 ? 12 : h % 12), mm: pad2(mm) };
+      }
+
+      function refreshSlots() {
+        for (const input of sheet.querySelectorAll("input.picker")) {
+          const texts = slotTexts(input);
+          for (const slot of sheet.querySelectorAll(`[data-slot^="${input.dataset.pick}."]`)) {
+            slot.textContent = texts[slot.dataset.slot.split(".")[1]] ?? "";
+          }
+        }
+        for (const span of sheet.querySelectorAll("[data-mirror]")) {
+          span.textContent = f(span.dataset.mirror).value;
+        }
+      }
+
+      // Clicking a ___ slot opens its picker.
+      sheet.addEventListener("click", (event) => {
+        const slot = event.target.closest(".slot");
+        if (!slot) return;
+        const input = picker(slot.dataset.slot.split(".")[0]);
+        try { input.showPicker(); } catch { input.focus(); }
+      });
+
+      // --- Circle-one choices ---
+      function setChoice(group, value) {
+        for (const choice of sheet.querySelectorAll(`.choice[data-group="${group}"]`)) {
+          const on = choice.dataset.v === value;
+          choice.classList.toggle("is-on", on);
+          choice.setAttribute("aria-pressed", String(on));
+        }
+      }
+      function toggleChoice(choice) {
+        setChoice(choice.dataset.group, choice.classList.contains("is-on") ? null : choice.dataset.v);
+      }
+      sheet.addEventListener("click", (event) => {
+        const choice = event.target.closest(".choice");
+        if (choice) toggleChoice(choice);
+      });
+      sheet.addEventListener("keydown", (event) => {
+        const choice = event.target.closest(".choice");
+        if (choice && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          toggleChoice(choice);
+        }
+      });
+
+      // A time picker next to 上午/下午 or AM/PM circles the right one.
+      const AMPM_FOR_PICKER = { checkin: "ciAmPm", trigTime2: "trigAmPm" };
+
+      // --- Reacting to edits on the sheet ---
+      sheet.addEventListener("change", (event) => {
+        const input = event.target;
+        if (input.matches("input.picker")) {
+          const box = ET_PICKER_BOX[input.dataset.pick];
+          if (box && input.value) f(box).checked = true;
+          const group = AMPM_FOR_PICKER[input.dataset.pick];
+          if (group && input.value) setChoice(group, Number(input.value.split(":")[0]) < 12 ? "am" : "pm");
+        }
+        refreshSlots();
+      });
+      sheet.addEventListener("input", refreshSlots);
+
+      // Progesterone: number of vials → mg (25 mg/支); mg stays editable.
+      f("progVials").addEventListener("input", () => {
+        const vials = Number(f("progVials").value);
+        if (vials > 0) {
+          f("progMg").value = vials * PROGESTERONE_MG_PER_VIAL;
+          f("s2Prog").checked = true;
+        }
+      });
+
+      // Decapeptyl count: the heading and item 5 show the same number.
+      f("decapCount").addEventListener("input", () => { f("decapCount2").value = f("decapCount").value; });
+
+      // --- Staff box: pregnancy test date ---
+      function selectedDay() {
+        return dayRadios.D3.checked ? "D3" : dayRadios.D5.checked ? "D5" : null;
+      }
+
+      function updateTestDate() {
+        const start = parseDate(transfer.input.value);
+        const day = selectedDay();
+        if (start && day) {
+          const offset = ET_TEST_DAY_OFFSET[day];
+          const test = new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset);
+          picker("test").value = toDateValue(test);
+          result.textContent = `驗孕日：${test.getMonth() + 1}月${test.getDate()}日 週${WEEKDAY_ZH[test.getDay()]}` +
+            `（${day} 植入 + ${offset} 天 = 胚胎第 14 天），已帶入衛教單，可在單上修改。`;
+        } else {
+          result.textContent = start ? "請選擇 D3 或 D5 植入以計算驗孕日。" : "";
+        }
+        refreshSlots();
+      }
+
+      transfer.input.addEventListener("change", updateTestDate);
+      transfer.input.addEventListener("input", updateTestDate);
+      for (const radio of Object.values(dayRadios)) radio.addEventListener("change", updateTestDate);
+      yearSelect.addEventListener("change", refreshSlots);
+
+      // --- Staff box: progesterone sync ---
+      syncButton.addEventListener("click", () => {
+        if (!syncDate.input.value) {
+          result.textContent = "請先選擇黃體素同步開始日。";
+          syncDate.input.focus();
+          return;
+        }
+        for (const id of ET_SYNC_PICKERS) picker(id).value = syncDate.input.value;
+        refreshSlots();
+        const d = parseDate(syncDate.input.value);
+        result.textContent = `已將 ${d.getMonth() + 1}月${d.getDate()}日 帶入：第二階段用藥、得胎隆、優潔通、陰道塞藥、黃體素油針（可個別修改）。`;
+      });
+
+      // --- Staff box: include the trigger-shot block? ---
+      const triggerBlock = sheet.querySelector(".trigger-block");
+      includeTrigger.addEventListener("change", () => {
+        triggerBlock.classList.toggle("omit-print", !includeTrigger.checked);
+      });
+
+      // --- Print and reset ---
+      printButton.addEventListener("click", () => {
+        const mrn = f("mrn").value.trim();
+        printSheetCard(container.closest(".tool-card"), mrn ? `胚胎植入與用藥衛教單_${mrn}` : "胚胎植入與用藥衛教單");
+      });
+
+      function resetAll() {
+        for (const input of sheet.querySelectorAll("input")) {
+          if (input.type === "checkbox") input.checked = false;
+          else input.value = "";
+        }
+        for (const group of new Set([...sheet.querySelectorAll(".choice")].map((c) => c.dataset.group))) {
+          setChoice(group, null);
+        }
+        transfer.input.value = "";
+        syncDate.input.value = "";
+        dayRadios.D3.checked = false;
+        dayRadios.D5.checked = false;
+        yearSelect.value = "roc";
+        includeTrigger.checked = true;
+        triggerBlock.classList.remove("omit-print");
+        result.textContent = "";
+        refreshSlots();
+      }
+
+      resetButton.addEventListener("click", () => {
+        if (confirm("清除植入衛教單上所有填寫內容，重新填寫？")) {
+          resetAll();
+          f("mrn").focus();
+        }
+      });
+
+      resetAll();
+    }
+
+    /* ==========================================================
+       TOOL: 預產期與週期里程碑計算器
+       (IVF due date & cycle milestone calculator)
+
+       Every date is worked out from one "equivalent LMP" (L): the
+       LMP a natural cycle would have had for this pregnancy. The
+       date typed in is turned into L first:
+
+         Reference date entered          L (equivalent LMP)    EDC
+         最後一次月經第一天 (LMP)          L = LMP               LMP + 280
+         取卵日 (受精日, 胚胎 D0)          L = retrieval − 14    retrieval + 266
+         D3 胚胎植入日                     L = transfer − 17     transfer + 263
+         D5 囊胚植入日                     L = transfer − 19     transfer + 261
+
+       Then, all in whole calendar days:
+         換算 LMP            = L                       (0 週 0 天)
+         取卵日 D0           = L + 14                  (2 週 0 天)
+         D3 植入日           = L + 17 = D0 + 3         (2 週 3 天)
+         D5 植入日           = L + 19 = D0 + 5         (2 週 5 天)
+         首次驗孕日          = L + 28 = D0 + 14        (4 週 0 天)
+                               = embryo day 14; the same date as the
+                               植入衛教單 (D3 + 11 days, D5 + 9 days)
+         預產期 EDC          = L + 280 = D0 + 266      (40 週 0 天)
+
+       Gestational age on any date X = X − L days, shown as 週 + 天
+       (e.g. 45 days = 6 週 3 天).
+
+       Cycle-day labels: the clinic calls retrieval "CD14" and the
+       test "CD28". In day counts that is L + 14 and L + 28, which
+       is what is computed here (the same days as ACOG's
+       retrieval + 266 rule). If the LMP itself is counted as CD1,
+       those days are CD15 and CD29; the dates do not change.
+       ========================================================== */
+
+    // The four kinds of reference date: how many days after L each one is.
+    const EDC_REFERENCES = [
+      { id: "lmp",       daysFromLmp: 0,  label: "最後一次月經第一天（LMP, CD1）", hint: "預產期 = LMP + 280 天" },
+      { id: "retrieval", daysFromLmp: 14, label: "取卵日（受精日 D0 = CD14）",      hint: "換算 LMP = 取卵日 − 14 天；預產期 = 取卵日 + 266 天" },
+      { id: "d3",        daysFromLmp: 17, label: "D3 胚胎植入日",                   hint: "換算 LMP = 植入日 − 17 天；預產期 = 植入日 + 263 天" },
+      { id: "d5",        daysFromLmp: 19, label: "D5 囊胚植入日",                   hint: "換算 LMP = 植入日 − 19 天；預產期 = 植入日 + 261 天" },
+    ];
+
+    // The milestones shown, as days after L.
+    const EDC_MILESTONES = [
+      { id: "lmp",       daysFromLmp: 0,   title: "換算 LMP（最後月經日）",       rule: "週期第 1 天" },
+      { id: "retrieval", daysFromLmp: 14,  title: "取卵日（D0）",                 rule: "LMP + 14 天" },
+      { id: "d3",        daysFromLmp: 17,  title: "D3 植入日",                    rule: "取卵日 + 3 天" },
+      { id: "d5",        daysFromLmp: 19,  title: "D5 植入日",                    rule: "取卵日 + 5 天" },
+      { id: "test",      daysFromLmp: 28,  title: "首次驗孕日（CD28 / 胚胎 D14）", rule: "取卵日 + 14 天" },
+      { id: "edc",       daysFromLmp: 280, title: "預產期（EDC，滿 40 週）",      rule: "LMP + 280 天 = 取卵日 + 266 天" },
+    ];
+
+    const EDC_PREGNANCY_DAYS = 280;   // 40 週 0 天
+
+    // Dates are handled as local calendar days (no times).
+    function edcParseDate(value) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+      return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+    }
+    const edcAddDays = (d, days) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+    // Whole days from a to b (UTC, so a clock change can never shift it).
+    const edcDaysBetween = (a, b) =>
+      Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) -
+                  Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
+    // 2027/09/15（週三）
+    const edcFormat = (d) =>
+      `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}（週${WEEKDAY_ZH[d.getDay()]}）`;
+    // 45 → "6 週 3 天"
+    const edcWeeksDays = (days) => `${Math.floor(days / 7)} 週 ${days % 7} 天`;
+
+    // One sentence about the pregnancy on a given date, e.g.
+    // "6 週 3 天（距預產期還有 235 天）".
+    function edcGestationParts(lmp, on) {
+      const days = edcDaysBetween(lmp, on);
+      if (days < 0) return { main: "尚未開始", note: `（此日期早於換算 LMP ${-days} 天）` };
+      const toEdc = EDC_PREGNANCY_DAYS - days;
+      const note = toEdc > 0 ? `（距預產期還有 ${toEdc} 天）`
+                 : toEdc === 0 ? "（今天即預產期）"
+                 : `（已超過預產期 ${-toEdc} 天）`;
+      return { main: edcWeeksDays(days), note };
+    }
+
+    function renderEdcTool(container, toolId) {
+      // --- Inputs ---
+      const controls = document.createElement("div");
+      controls.className = "edc-controls";
+
+      const fieldset = document.createElement("fieldset");
+      const legend = document.createElement("legend");
+      legend.textContent = "參考日期類型";
+      fieldset.append(legend);
+      const radios = {};
+      for (const ref of EDC_REFERENCES) {
+        const label = document.createElement("label");
+        label.className = "ref-option";
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = `${toolId}-ref`;
+        radio.value = ref.id;
+        radios[ref.id] = radio;
+        const text = document.createElement("span");
+        text.textContent = ref.label;
+        const hint = document.createElement("small");
+        hint.textContent = ref.hint;
+        text.append(hint);
+        label.append(radio, text);
+        fieldset.append(label);
+      }
+      radios.lmp.checked = true;
+
+      const refDate = createNumberField(`${toolId}-date`);
+      refDate.label.textContent = "參考日期";
+      refDate.input.type = "date";
+      refDate.input.placeholder = "";
+
+      const queryDate = createNumberField(`${toolId}-query`);
+      queryDate.label.textContent = "查詢指定日期週數（選填，例如下次門診日）";
+      queryDate.input.type = "date";
+      queryDate.input.placeholder = "";
+
+      const dates = document.createElement("div");
+      dates.className = "edc-dates";
+      dates.append(refDate.wrapper, queryDate.wrapper);
+      controls.append(fieldset, dates);
+
+      // --- Results ---
+      const gaBox = document.createElement("section");
+      gaBox.className = "ga-box";
+      gaBox.setAttribute("aria-label", "懷孕週數");
+      gaBox.setAttribute("aria-live", "polite");
+
+      const grid = document.createElement("div");
+      grid.className = "ms-grid";
+
+      const empty = document.createElement("p");
+      empty.className = "edc-empty";
+      empty.textContent = "請選擇參考日期類型並輸入日期。";
+
+      const resetButton = makeSecondaryButton("清除重填 (Reset)");
+      const buttons = document.createElement("div");
+      buttons.className = "button-row";
+      buttons.append(resetButton);
+
+      container.append(controls, buttons, empty, gaBox, grid);
+
+      function gaLine(label, lmp, on) {
+        const p = document.createElement("p");
+        p.className = "ga-line";
+        const parts = edcGestationParts(lmp, on);
+        const strong = document.createElement("strong");
+        strong.textContent = parts.main;
+        const note = document.createElement("span");
+        note.className = "ga-note";
+        note.textContent = ` ${parts.note}`;
+        p.append(`${label}：`, strong, note);
+        return p;
+      }
+
+      function update() {
+        const entered = edcParseDate(refDate.input.value);
+        const ref = EDC_REFERENCES.find((r) => radios[r.id].checked);
+        if (!entered || !ref) {
+          empty.hidden = false;
+          gaBox.hidden = true;
+          grid.replaceChildren();
+          return;
+        }
+        empty.hidden = true;
+        gaBox.hidden = false;
+
+        // Step 1: the equivalent LMP (see the table above).
+        const lmp = edcAddDays(entered, -ref.daysFromLmp);
+
+        // Step 2: every milestone is a fixed number of days after it.
+        grid.replaceChildren(...EDC_MILESTONES.map((ms) => {
+          const card = document.createElement("div");
+          card.className = "ms-card";
+          if (ms.id === ref.id) card.classList.add("is-ref");
+          if (ms.id === "edc") card.classList.add("is-edc");
+
+          const title = document.createElement("span");
+          title.className = "ms-title";
+          title.textContent = ms.title;
+          const date = document.createElement("span");
+          date.className = "ms-date";
+          date.textContent = edcFormat(edcAddDays(lmp, ms.daysFromLmp));
+          const rule = document.createElement("span");
+          rule.className = "ms-rule";
+          rule.textContent = `${ms.rule} · ${edcWeeksDays(ms.daysFromLmp)}`;
+          card.append(title, date, rule);
+
+          if (ms.id === ref.id) {
+            const tag = document.createElement("span");
+            tag.className = "ms-tag";
+            tag.textContent = "輸入的日期";
+            card.append(tag);
+          }
+          return card;
+        }));
+
+        // Step 3: gestational age today, and on the chosen date.
+        const today = new Date();
+        const lines = [gaLine(`目前懷孕週數（以今天 ${edcFormat(today)} 計算）`, lmp, today)];
+        const query = edcParseDate(queryDate.input.value);
+        if (query) lines.push(gaLine(`${edcFormat(query)} 的懷孕週數`, lmp, query));
+        gaBox.replaceChildren(...lines);
+      }
+
+      for (const input of [refDate.input, queryDate.input, ...Object.values(radios)]) {
+        input.addEventListener("input", update);
+        input.addEventListener("change", update);
+      }
+
+      resetButton.addEventListener("click", () => {
+        refDate.input.value = "";
+        queryDate.input.value = "";
+        radios.lmp.checked = true;
+        update();
+        refDate.input.focus();
+      });
+
+      update();
+    }
+
+    /* ==========================================================
+       TABS
+       One tab per tool. Only the open tab's panel is shown; the
+       address ends in #egg, #et or #edc so a tab can be bookmarked.
+       printable: true marks a sheet that its Print button (or
+       Ctrl+P while it is open) prints on its own.
+       ========================================================== */
+    const TABS = [
+      {
+        id: "egg",
+        label: "取卵衛教單",
+        title: "取卵與破卵針衛教單產生器",
+        description: "依取卵.docx 填寫衛教單。醫護試算區依預計取卵時間帶入破卵針、炎達益與報到時間，完成後列印或存成 PDF。",
+        render: renderEggSheetTool,
+        printable: true,
+      },
+      {
+        id: "et",
+        label: "植入衛教單",
+        title: "胚胎植入與用藥衛教單產生器",
+        description: "依植入.docx 填寫衛教單。醫護設定區依植入日與 D3/D5 計算驗孕日，並可同步代入黃體素開始日，完成後列印或存成 PDF。",
+        render: renderEmbryoTransferTool,
+        printable: true,
+      },
+      {
+        id: "edc",
+        label: "預產期與週期里程碑計算器",
+        title: "預產期與週期里程碑計算器",
+        description: "輸入 LMP、取卵日或 D3/D5 植入日，算出各里程碑日期、預產期與懷孕週數。",
+        render: renderEdcTool,
+      },
+    ];
+
+    function buildTabs() {
+      const tabList = document.getElementById("tabs");
+      const panels = document.getElementById("panels");
+      const tabButtons = [];
+
+      for (const tab of TABS) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.id = `tab-${tab.id}`;
+        button.setAttribute("role", "tab");
+        button.setAttribute("aria-controls", `panel-${tab.id}`);
+        button.textContent = tab.label;
+        button.dataset.tab = tab.id;
+        tabButtons.push(button);
+
+        // The panel uses the same card markup as dashboard.html, so the
+        // copied tools and their print CSS work unchanged.
+        const panel = document.createElement("article");
+        panel.className = "tool-card";
+        panel.id = `panel-${tab.id}`;
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-labelledby", button.id);
+        if (tab.printable) panel.dataset.printable = "";
+
+        const title = document.createElement("h2");
+        title.textContent = tab.title;
+        const desc = document.createElement("p");
+        desc.textContent = tab.description;
+        const body = document.createElement("div");
+        body.className = "tool-body";
+        tab.render(body, `${tab.id}-tool`);
+        panel.append(title, desc, body);
+
+        tabList.append(button);
+        panels.append(panel);
+      }
+
+      function selectTab(id, focus = false) {
+        for (const button of tabButtons) {
+          const on = button.dataset.tab === id;
+          button.setAttribute("aria-selected", String(on));
+          button.tabIndex = on ? 0 : -1;
+          document.getElementById(`panel-${button.dataset.tab}`).hidden = !on;
+          if (on && focus) button.focus();
+        }
+        // The open sheet is what prints (Print button or Ctrl+P).
+        const panel = document.getElementById(`panel-${id}`);
+        if (panel.hasAttribute("data-printable")) markPrintTarget(panel);
+        else clearPrintTarget();
+        try { history.replaceState(null, "", `#${id}`); } catch { /* some browsers block this for files */ }
+      }
+
+      tabList.addEventListener("click", (event) => {
+        const button = event.target.closest("[role=tab]");
+        if (button) selectTab(button.dataset.tab);
+      });
+
+      // Arrow keys move between tabs (standard tab-bar behaviour).
+      tabList.addEventListener("keydown", (event) => {
+        const index = tabButtons.indexOf(document.activeElement);
+        if (index < 0) return;
+        const last = tabButtons.length - 1;
+        const next = { ArrowRight: index === last ? 0 : index + 1, ArrowLeft: index === 0 ? last : index - 1,
+                       Home: 0, End: last }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        selectTab(tabButtons[next].dataset.tab, true);
+      });
+
+      const fromAddress = location.hash.slice(1);
+      selectTab(TABS.some((t) => t.id === fromAddress) ? fromAddress : TABS[0].id);
+    }
+
+    buildTabs();
+  </script>
+</body>
+</html>
