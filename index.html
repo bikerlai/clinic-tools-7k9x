@@ -476,8 +476,44 @@
       font-size: 0.9rem;
     }
     .staff-choice label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
-    .staff-choice input[type="radio"] { width: auto; accent-color: var(--accent); }
+    .staff-choice input[type="radio"],
+    .staff-choice input[type="checkbox"] { width: auto; accent-color: var(--accent); }
     .staff-result { margin: 0; font-size: 0.9rem; font-weight: 500; }
+
+    /* ----- 通知與排程工具 (staff only, never printed) ----- */
+    .notify-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 2px dashed var(--accent);
+      border-radius: 10px;
+    }
+    .notify-bar h3 { margin: 0; font-size: 0.9rem; color: var(--accent); }
+    .notify-bar .staff-choice { font-size: 0.85rem; cursor: pointer; }
+    .tool-card .notify-bar .field-hint { margin: 0; }
+
+    /* Short confirmation message at the bottom of the screen */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      z-index: 100;
+      max-width: calc(100vw - 32px);
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      color: #fff;
+      background: #1c1f24;
+      border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      transform: translate(-50%, 12px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+    }
+    .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+    .toast.is-error { background: var(--danger); }
 
     /* ==========================================================
        14. Due date & cycle milestone calculator (分頁 3)
@@ -599,6 +635,8 @@
 
       .app-bar,
       .staff-box,
+      .notify-bar,
+      .toast,
       .tool-card:not(.print-target),
       .print-target > :not(.tool-body),
       .print-target .tool-body > :not(.edu-sheet),
@@ -1009,7 +1047,75 @@
       f("mrn").addEventListener("input", syncHeader);
       f("name").addEventListener("input", syncHeader);
 
-      container.append(staff, buttons, sheet);
+      const notify = renderNotifyBar({ staff, sheet, collect: collectEggSchedule, csvName: "取卵排程紀錄" });
+      container.append(staff, notify, buttons, sheet);
+
+      // For the 通知與排程工具 bar: the schedule as it stands now,
+      // hand edits on the sheet included.
+      function collectEggSchedule() {
+        // A date from the sheet's 年/月/日(/時/分) blanks; 民國 years are converted.
+        const num = (name) => {
+          const text = f(name).value.trim();
+          return /^\d+$/.test(text) ? Number(text) : null;
+        };
+        const sheetDate = (prefix, withTime) => {
+          let year = num(`${prefix}Y`);
+          const month = num(`${prefix}M`);
+          const day = num(`${prefix}D`);
+          const hour = withTime ? num(`${prefix}H`) : 0;
+          if (year === null || month === null || day === null || hour === null) return null;
+          if (year < 1000) year += 1911;
+          return new Date(year, month - 1, day, hour, withTime ? (num(`${prefix}Min`) ?? 0) : 0);
+        };
+
+        const retrievalAt = parseLocalDateTime(retrieval.input.value);
+        const checkinAt = sheetDate("ci", true);
+        const triggerAt = sheetDate("trig", true);
+        const nsaidFrom = sheetDate("aft", false);
+        const start = retrievalAt || checkinAt;
+        if (!start) return { error: "請先在醫護試算區輸入預計取卵時間（或在單上填寫報到時間）。" };
+
+        const when = (d) => `${fmtDateZh(d)} ${fmtTime(d)}`;
+        const drugs = [];
+        if (f("ovidrel").checked) {
+          const vials = f("ovidrelVials").value.trim();
+          drugs.push(`克得諾 Ovidrel ${f("ovidrelMcg").value.trim() || "___"} mcg${vials ? `／${vials} 支` : ""}`);
+        }
+        if (f("decapeptyl").checked) drugs.push("弟凱得 Decapeptyl 0.2 mg／2 支");
+
+        const times = [];
+        if (retrievalAt) times.push(`預計取卵：${when(retrievalAt)}`);
+        if (checkinAt) times.push(`報到時間：${when(checkinAt)}`);
+        if (triggerAt) times.push(`破卵針：${when(triggerAt)}${drugs.length ? `（${drugs.join(" + ")}）` : ""}`);
+        else if (drugs.length) times.push(`破卵針藥物：${drugs.join(" + ")}`);
+        if (nsaidFrom) times.push(`炎達益：${fmtDateZh(nsaidFrom)} 起，三餐隨餐各兩顆`);
+
+        const reminders = [];
+        if (f("anes").checked) reminders.push("麻醉訪視（第一醫療大樓6樓麻醉科）");
+        if (f("spermDay").checked) reminders.push("先生當天取精（夫妻攜帶身份證正本）");
+        if (f("uroSperm").checked) reminders.push("泌尿科手術取精（依泌尿科指示）");
+        if (f("dostinex").checked) reminders.push("過乳降 Dostinex：取卵日起每晚一顆，連續8天");
+        const antibiotic = f("abxDoxy").checked ? "Doxynin 得喜寧" : f("abxCeph").checked ? "Cephanmycin 適汎黴素" : "";
+        if (antibiotic) {
+          const perDay = f("abxTimes").value.trim();
+          const perDose = f("abxCaps").value.trim();
+          reminders.push(`抗生素：${antibiotic}，口服 3 天${perDay ? `，每日 ${perDay} 次` : ""}${perDose ? `，每次 ${perDose} 粒` : ""}`);
+        }
+        if (f("fertCall").checked) reminders.push("取卵後隔天線上聯絡受精情形");
+        // The language note may be personal: notice text only, never the calendar.
+        const noticeOnly = f("language").checked
+          ? [`語言／書寫註記：${f("languageNote").value.trim() || "（未填）"}`] : [];
+
+        const list = (items) => (items.length ? ["提醒事項：", ...items.map((r) => `・${r}`)] : []);
+        return {
+          title: "取卵手術 / 破卵追蹤",
+          start,
+          end: new Date(start.getTime() + 60 * 60000),   // a 1-hour event
+          allDay: false,
+          details: [...times, ...list(reminders)],
+          notice: ["【生殖中心通知】取卵手術", ...times, ...list([...reminders, ...noticeOnly])],
+        };
+      }
 
       // --- Filling in dates from the retrieval time ---
       const yearText = (d) => String(yearSelect.value === "roc" ? d.getFullYear() - 1911 : d.getFullYear());
@@ -1133,6 +1239,7 @@
           if (input.type === "checkbox") input.checked = false;
           else input.value = "";
         }
+        notify.querySelector("input[type=checkbox]").checked = false;   // 病歷號末碼: back to off
         retrieval.input.value = "";
         triggerHours.input.value = EGG_DEFAULT_TRIGGER_HOURS;
         checkinMinutes.input.value = EGG_DEFAULT_CHECKIN_MINUTES;
@@ -1186,6 +1293,270 @@
         setTimeout(() => { document.title = previousTitle; }, 1500);
       }, { once: true });
       window.print();
+    }
+
+    /* ==========================================================
+       SHARED: 通知與排程工具（列印時自動隱藏）
+       A staff-only bar in both sheet tabs. Everything happens in
+       this page; the only thing that leaves the computer is the
+       Google Calendar link, which opens Google Calendar in a new
+       tab with the event filled in. That link holds only the
+       procedure type, dates/times and medication notes: never the
+       patient's name or 病歷號.
+
+         加入 Google 行事曆       Google Calendar "new event" link
+         複製生殖中心通知文字      notice text → clipboard
+         開啟 Email 通知草稿       the same text in a mailto: draft
+         下載本次排程紀錄 (CSV)    every field of the tab → one CSV
+                                   row (UTF-8 with BOM, for Excel),
+                                   made and saved on this device
+
+       Each sheet passes collect(), which reads its form and returns
+         { title, start, end, allDay, details: [lines],
+           notice: [lines] }  or  { error: "message" }
+       (details go into the calendar event, notice into the
+       clipboard/email text).
+       ========================================================== */
+    const CLINIC_LOCATION = "第一醫療大樓 6F 生殖醫學中心";
+    const CALENDAR_TIME_ZONE = "Asia/Taipei";
+
+    const notifyPad2 = (n) => String(n).padStart(2, "0");
+    // 2026/12/24（週四）
+    const fmtDateZh = (d) =>
+      `${d.getFullYear()}/${notifyPad2(d.getMonth() + 1)}/${notifyPad2(d.getDate())}（週${WEEKDAY_ZH[d.getDay()]}）`;
+    // 08:30
+    const fmtTime = (d) => `${notifyPad2(d.getHours())}:${notifyPad2(d.getMinutes())}`;
+    // 20261224 (all-day) or 20261224T083000 (local time, see ctz below)
+    const calStamp = (d, allDay) =>
+      `${d.getFullYear()}${notifyPad2(d.getMonth() + 1)}${notifyPad2(d.getDate())}` +
+      (allDay ? "" : `T${notifyPad2(d.getHours())}${notifyPad2(d.getMinutes())}00`);
+
+    function googleCalendarUrl({ title, start, end, allDay, details }) {
+      const params = new URLSearchParams({
+        action: "TEMPLATE",
+        text: title,
+        dates: `${calStamp(start, allDay)}/${calStamp(end, allDay)}`,
+        ctz: CALENDAR_TIME_ZONE,
+        location: CLINIC_LOCATION,
+        details: details.join("\n"),
+      });
+      return `https://calendar.google.com/calendar/render?${params}`;
+    }
+
+    // A short message at the bottom of the screen.
+    let toastTimer = null;
+    function showToast(text, isError = false) {
+      let toast = document.querySelector(".toast");
+      if (!toast) {
+        toast = document.createElement("div");
+        toast.className = "toast";
+        toast.setAttribute("role", "status");
+        toast.setAttribute("aria-live", "polite");
+        document.body.append(toast);
+      }
+      toast.textContent = text;
+      toast.classList.toggle("is-error", isError);
+      toast.classList.add("is-on");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("is-on"), 2600);
+    }
+
+    // Clipboard: the modern API, or the older copy command where the
+    // page is not allowed to use it (e.g. a plain http:// address).
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch { /* fall back below */ }
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
+      document.body.append(area);
+      area.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch { ok = false; }
+      area.remove();
+      return ok;
+    }
+
+    // One CSV field: quoted when it holds a comma, quote or line break.
+    // Text starting with = + @ gets a leading ' so Excel never runs it
+    // as a formula.
+    function csvCell(value) {
+      let text = String(value ?? "");
+      if (/^[=+@]/.test(text)) text = `'${text}`;
+      return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    }
+
+    function downloadCsv(fileName, headers, values) {
+      const csv = "\uFEFF" + [headers, values].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // Every field of a sheet tab as CSV columns, in page order:
+    // staff box first ("醫護｜…"), then the sheet ("section｜label").
+    function sheetColumns(staff, sheet) {
+      const headers = [];
+      const values = [];
+      // A label's first phrase, e.g. "麻醉訪視：請先於…" → "麻醉訪視"
+      const clean = (text) => text.replace(/\s+/g, " ").trim().split(/[：:，]/)[0].trim().slice(0, 24);
+
+      // Staff box: inputs and selects (a radio group is one column).
+      const seenRadio = new Set();
+      for (const el of staff.querySelectorAll("input, select")) {
+        let label = "";
+        let value = el.value;
+        if (el.type === "radio") {
+          if (seenRadio.has(el.name)) continue;
+          seenRadio.add(el.name);
+          label = el.closest("[role=radiogroup]")?.getAttribute("aria-label") || el.name;
+          value = staff.querySelector(`input[name="${el.name}"]:checked`)?.value ?? "";
+        } else if (el.type === "checkbox") {
+          label = el.closest("label")?.textContent || "";
+          value = el.checked ? "V" : "";
+        } else {
+          label = (el.id && staff.querySelector(`label[for="${el.id}"]`)?.textContent) || el.closest("label")?.textContent || "";
+          if (el.tagName === "SELECT") value = el.selectedOptions[0]?.textContent ?? "";
+          if (el.type === "datetime-local") value = value.replace("T", " ");
+        }
+        headers.push(`醫護｜${clean(label)}`);
+        values.push(value);
+      }
+
+      // Sheet: blanks, checkboxes, date/time pickers and circle-one choices.
+      const headings = [...sheet.querySelectorAll("h3, b.heading")];
+      const sectionOf = (el) => {
+        let name = "";
+        for (const h of headings) {
+          if (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) name = h.textContent.trim().split(/\s/)[0];
+        }
+        return name;
+      };
+      const seenGroup = new Set();
+      for (const el of sheet.querySelectorAll("[data-f], input.picker, .choice")) {
+        let label;
+        let value;
+        if (el.classList.contains("choice")) {
+          const group = el.dataset.group;
+          if (seenGroup.has(group)) continue;
+          seenGroup.add(group);
+          const options = [...sheet.querySelectorAll(`.choice[data-group="${group}"]`)];
+          label = options.map((o) => o.textContent.trim()).join("/");
+          value = options.find((o) => o.classList.contains("is-on"))?.textContent.trim() ?? "";
+        } else {
+          label = el.getAttribute("aria-label") || el.closest("label")?.textContent || el.dataset.f || el.dataset.pick;
+          value = el.type === "checkbox" ? (el.checked ? "V" : "") : el.value;
+        }
+        const section = el.closest(".edu-header") ? "" : sectionOf(el);
+        headers.push(section ? `${section}｜${clean(label)}` : clean(label));
+        values.push(value);
+      }
+
+      // The same blank can appear twice (e.g. Decapeptyl 支數): number repeats.
+      const seen = new Map();
+      const unique = headers.map((h) => {
+        const n = (seen.get(h) || 0) + 1;
+        seen.set(h, n);
+        return n > 1 ? `${h}（${n}）` : h;
+      });
+      return { headers: unique, values };
+    }
+
+    // Builds the bar. options: { staff, sheet, collect, csvName }
+    function renderNotifyBar({ staff, sheet, collect, csvName }) {
+      const bar = document.createElement("section");
+      bar.className = "notify-bar";
+      bar.setAttribute("aria-label", "通知與排程工具");
+
+      const title = document.createElement("h3");
+      title.textContent = "通知與排程工具（列印時自動隱藏）";
+
+      const row = document.createElement("div");
+      row.className = "button-row";
+      const calendarButton = makeSecondaryButton("加入 Google 行事曆");
+      const copyButton = makeSecondaryButton("複製生殖中心通知文字");
+      const mailButton = makeSecondaryButton("開啟 Email 通知草稿");
+      const csvButton = makeSecondaryButton("下載本次排程紀錄 (CSV)");
+      row.append(calendarButton, copyButton, mailButton, csvButton);
+
+      const codeOption = document.createElement("label");
+      codeOption.className = "staff-choice";
+      const codeBox = document.createElement("input");
+      codeBox.type = "checkbox";   // unticked by default, for privacy
+      codeOption.append(codeBox, "包含病歷號末碼/代號（預設不勾選）");
+
+      const hint = document.createElement("p");
+      hint.className = "field-hint";
+      hint.textContent =
+        "行事曆連結只帶入手術類型、日期時間與用藥備註，不含姓名或病歷號。" +
+        "通知文字與 CSV 只在這台裝置上產生，不會上傳。";
+
+      bar.append(title, row, codeOption, hint);
+
+      const mrn = () => sheet.querySelector('[data-f="mrn"]').value.trim();
+
+      // The schedule, or a message saying what is missing.
+      function schedule() {
+        const data = collect();
+        if (data.error) showToast(data.error, true);
+        return data.error ? null : data;
+      }
+
+      // Notice text; the 病歷號 code only when the box is ticked:
+      // the last 4 characters (or the whole thing if it is that short).
+      function noticeText(data) {
+        const lines = [...data.notice];
+        const id = mrn();
+        if (codeBox.checked && id) {
+          lines.splice(1, 0, `病歷號末碼／代號：${id.length > 4 ? `…${id.slice(-4)}` : id}`);
+        }
+        return lines.join("\n");
+      }
+
+      calendarButton.addEventListener("click", () => {
+        const data = schedule();
+        if (!data) return;
+        window.open(googleCalendarUrl(data), "_blank", "noopener");
+        showToast("已在新分頁開啟 Google 行事曆，確認後按「儲存」。");
+      });
+
+      copyButton.addEventListener("click", async () => {
+        const data = schedule();
+        if (!data) return;
+        const ok = await copyText(noticeText(data));
+        showToast(ok ? "已複製通知文字，可直接貼上。" : "無法自動複製，請改用 Email 草稿。", !ok);
+      });
+
+      mailButton.addEventListener("click", () => {
+        const data = schedule();
+        if (!data) return;
+        const subject = `【生殖中心通知】${data.title}（${fmtDateZh(data.start)}）`;
+        const body = noticeText(data).replace(/\n/g, "\r\n");
+        const link = document.createElement("a");
+        link.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        link.click();
+        showToast("已開啟 Email 草稿；請自行填入收件人。");
+      });
+
+      csvButton.addEventListener("click", () => {
+        const { headers, values } = sheetColumns(staff, sheet);
+        const now = new Date();
+        const stamp = `${now.getFullYear()}${notifyPad2(now.getMonth() + 1)}${notifyPad2(now.getDate())}_` +
+                      `${notifyPad2(now.getHours())}${notifyPad2(now.getMinutes())}`;
+        const fileName = `${csvName}_${stamp}.csv`;
+        downloadCsv(fileName, ["匯出時間", ...headers], [`${now.getFullYear()}-${notifyPad2(now.getMonth() + 1)}-${notifyPad2(now.getDate())} ${fmtTime(now)}`, ...values]);
+        showToast(`已下載 ${fileName}`);
+      });
+
+      return bar;
     }
 
     /* ==========================================================
@@ -1398,7 +1769,79 @@
       sheet.className = "edu-sheet";
       sheet.lang = "zh-Hant";
       sheet.innerHTML = ET_SHEET_HTML;   // constant markup, see above
-      container.append(staff, buttons, sheet);
+      const notify = renderNotifyBar({ staff, sheet, collect: collectTransferSchedule, csvName: "植入排程紀錄" });
+      container.append(staff, notify, buttons, sheet);
+
+      // For the 通知與排程工具 bar: the schedule as it stands now,
+      // hand edits on the sheet included.
+      function collectTransferSchedule() {
+        const transferDay = parseDate(transfer.input.value);
+        if (!transferDay) return { error: "請先在醫護設定區選擇植入日期。" };
+
+        const day = selectedDay();
+        const timeOf = (id) => (/^\d{2}:\d{2}/.test(picker(id).value) ? picker(id).value.slice(0, 5) : "");
+        const dateOf = (id) => parseDate(picker(id).value);
+        const md = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+        const from = (id) => (dateOf(id) ? `${md(dateOf(id))} 起，` : "");
+        const val = (name) => f(name).value.trim() || "___";
+
+        // The event: the check-in time if it is filled in, else all day.
+        const checkin = timeOf("checkin");
+        let start = transferDay;
+        let end = new Date(transferDay.getFullYear(), transferDay.getMonth(), transferDay.getDate() + 1);
+        let allDay = true;
+        if (checkin) {
+          const [h, m] = checkin.split(":").map(Number);
+          start = new Date(transferDay.getFullYear(), transferDay.getMonth(), transferDay.getDate(), h, m);
+          end = new Date(start.getTime() + 60 * 60000);   // a 1-hour event
+          allDay = false;
+        }
+
+        const kind = day ? `胚胎植入（${day} 植入）` : "胚胎植入";
+        const times = [`植入日：${fmtDateZh(transferDay)}${checkin ? ` ${checkin} 報到` : ""}`];
+        if (timeOf("thaw")) times.push(`解凍手續：${timeOf("thaw")}（夫妻攜帶身份證正本）`);
+        const test = dateOf("test");
+        if (test) times.push(`驗孕日：${fmtDateZh(test)}${timeOf("blood") ? `，${timeOf("blood")} 前抽血` : ""}`);
+
+        const meds = [];
+        const stage1 = [];
+        if (f("s1Estrade").checked) stage1.push(`益斯得 每日2次、每次${val("s1EstradeDose")}粒`);
+        if (f("s1Bokey").checked) stage1.push("伯基 每日1粒");
+        if (f("s1Filgrastim").checked) stage1.push("惠爾血添 Filgrastim 150 mcg");
+        if (stage1.length) meds.push(`第一階段用藥${dateOf("s1") ? `（${md(dateOf("s1"))} 起）` : ""}：${stage1.join("、")}`);
+
+        if (includeTrigger.checked && (dateOf("trigDate") || f("decapCount").value.trim())) {
+          const decap = f("decapCount").value.trim();
+          const shotDay = dateOf("trigDate");
+          meds.push(`破卵針：克得諾 Ovidrel 250mcg${decap ? ` + Decapeptyl ${decap} 支` : ""}` +
+                    `${shotDay ? `，${fmtDateZh(shotDay)}${timeOf("trigTime") ? ` ${timeOf("trigTime")}` : ""}` : ""}`);
+        }
+
+        const stage2 = [];
+        if (f("s2Estrade").checked) stage2.push(`益斯得 每日2次、每次${val("s2EstradeDose")}粒`);
+        if (f("s2Duph").checked) stage2.push(`得胎隆 ${from("duph")}12PM/20PM 各${val("duphCount")}顆`);
+        if (f("s2Utro").checked) stage2.push(`優潔通 ${from("utro")}睡前${val("utroCount")}顆`);
+        if (f("s2Crinone").checked) stage2.push(`Crinone 快孕隆 ${from("vag")}每天8AM/16PM各塞一支`);
+        if (f("s2Bokey").checked) stage2.push(`伯基 ${from("bokey")}每天早上隨餐1粒`);
+        if (f("s2Arixtra").checked) stage2.push(`愛栓通 Arixtra ${from("arixtra")}每天皮下注射`);
+        if (f("s2Ovidrel").checked) {
+          const days = ["ovi1", "ovi2", "ovi3"].map(dateOf).filter(Boolean).map(md);
+          stage2.push(`克得諾 1/3針${days.length ? `：${days.join("、")}` : ""}`);
+        }
+        if (f("s2Prog").checked) stage2.push(`黃體素油針 ${from("prog")}${val("progMg")}mg IM`);
+        if (stage2.length) {
+          meds.push(`第二階段用藥${dateOf("s2") ? `（${md(dateOf("s2"))} 起，直到驗孕）` : ""}：`, ...stage2.map((m) => `・${m}`));
+        }
+
+        return {
+          title: "胚胎植入 / 驗孕提醒",
+          start,
+          end,
+          allDay,
+          details: [kind, ...times, ...meds],
+          notice: [`【生殖中心通知】${kind}`, ...times, ...meds],
+        };
+      }
 
       const f = (name) => sheet.querySelector(`[data-f="${name}"]`);
       const picker = (id) => sheet.querySelector(`[data-pick="${id}"]`);
@@ -1556,6 +1999,7 @@
           if (input.type === "checkbox") input.checked = false;
           else input.value = "";
         }
+        notify.querySelector("input[type=checkbox]").checked = false;   // 病歷號末碼: back to off
         for (const group of new Set([...sheet.querySelectorAll(".choice")].map((c) => c.dataset.group))) {
           setChoice(group, null);
         }
