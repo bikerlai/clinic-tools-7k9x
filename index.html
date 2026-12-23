@@ -496,7 +496,7 @@
     .tool-card .notify-bar .field-hint { margin: 0; }
     .notify-fields { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: flex-start; }
     .notify-doctor { display: inline-flex; gap: 8px; align-items: center; font-size: 0.85rem; }
-    .tool-card .notify-doctor input { width: 5em; }
+    .tool-card .notify-doctor select { width: 5.5em; }
     .notify-invite { flex: 1 1 260px; font-size: 0.85rem; }
     .notify-invite summary { padding: 6px 0; cursor: pointer; }
     .notify-invite[open] { display: flex; flex-direction: column; gap: 4px; }
@@ -1095,11 +1095,13 @@
           <p class="cb-line"><label><input type="checkbox" data-f="ovidrel" /> 克得諾 Ovidrel (盒裝)：</label><input class="blank w4" data-f="ovidrelMcg" aria-label="Ovidrel 劑量 mcg" /> mcg (250 mcg/支；<input class="blank w2" data-f="ovidrelVials" aria-label="Ovidrel 支數" />支)；皮下注射(SC)，下腹部(左或右)</p>
           <p class="cb-line"><label><input type="checkbox" data-f="decapeptyl" /> 弟凱得 Decapeptyl：0.2 mg (0.1 mg/支；2 支)；皮下注射(SC)，左下腹與右下腹各 1 支</label></p>
 
+          <div class="nsaid-block" hidden>
           <h3>破卵後用藥</h3>
           <ul>
             <li>破卵後：於 <span class="shade"><input class="blank w3" data-f="aftY" aria-label="炎達益年" /> 年 <input class="blank w2" data-f="aftM" aria-label="炎達益月" /> 月 <input class="blank w2" data-f="aftD" aria-label="炎達益日" /> 日</span> 三餐隨餐各兩顆「<span class="red">炎達益</span>」！(若不適可減為一顆)</li>
             <li>「破」卵後下腹更為腫脹或下墜感為正常現象，即日起「勿劇烈運動」以避免卵巢扭轉。</li>
           </ul>
+          </div>
 
           <h3>取卵</h3>
           <ul>
@@ -1192,10 +1194,19 @@
       sefBox.type = "checkbox";   // unticked by default
       sefRow.append(sefBox, "自費凍卵 (SEF)");
 
+      // 破卵後用藥（炎達益）: unticked = the whole 破卵後用藥 section is
+      // hidden on screen and in print, and left out of the calendar /
+      // notice text. Its date is still filled in, so ticking shows it.
+      const nsaidRow = document.createElement("label");
+      nsaidRow.className = "staff-choice";
+      const nsaidBox = document.createElement("input");
+      nsaidBox.type = "checkbox";   // unticked by default
+      nsaidRow.append(nsaidBox, "破卵後用藥（炎達益）");
+
       const staffNote = document.createElement("p");
       staffNote.className = "field-hint";
       staffNote.textContent =
-        "輸入預計取卵時間後，自動帶入破卵針注射時間（24 小時制）、炎達益日期、報到日期與時間，以及「取卵後(___當天)」。" +
+        "輸入預計取卵時間後，自動帶入破卵針注射時間（24 小時制）、炎達益日期（勾選破卵後用藥時顯示）、報到日期與時間，以及「取卵後(___當天)」。" +
         "帶入後仍可直接在衛教單上修改。預計取卵時間不會出現在列印或 PDF 上。";
 
       const warnings = document.createElement("ul");
@@ -1203,7 +1214,7 @@
       warnings.setAttribute("role", "status");
       warnings.hidden = true;
 
-      staff.append(staffTitle, staffGrid, sefRow, staffNote, warnings);
+      staff.append(staffTitle, staffGrid, sefRow, nsaidRow, staffNote, warnings);
 
       // --- Buttons ---
       const buttons = document.createElement("div");
@@ -1231,6 +1242,10 @@
       f("mrn").addEventListener("input", syncHeader);
       f("name").addEventListener("input", syncHeader);
 
+      const nsaidBlock = sheet.querySelector(".nsaid-block");
+      const syncNsaid = () => { nsaidBlock.hidden = !nsaidBox.checked; };
+      nsaidBox.addEventListener("change", syncNsaid);
+
       const notify = renderNotifyBar({ staff, sheet, collect: collectEggSchedule, csvName: "取卵排程紀錄" });
       container.append(staff, notify, buttons, sheet);
 
@@ -1255,7 +1270,7 @@
         const retrievalAt = parseLocalDateTime(retrieval.input.value);
         const checkinAt = sheetDate("ci", true);
         const triggerAt = sheetDate("trig", true);
-        const nsaidFrom = sheetDate("aft", false);
+        const nsaidFrom = nsaidBox.checked ? sheetDate("aft", false) : null;   // only when 破卵後用藥 is ticked
         if (!retrievalAt) return { error: "請先在醫護試算區輸入預計取卵時間。" };
 
         const when = (d) => `${fmtDateZh(d)} ${fmtTime(d)}`;
@@ -1423,6 +1438,8 @@
           else input.value = "";
         }
         sefBox.checked = false;
+        nsaidBox.checked = false;
+        syncNsaid();
         retrieval.input.value = "";
         triggerHours.input.value = EGG_DEFAULT_TRIGGER_HOURS;
         checkinMinutes.input.value = EGG_DEFAULT_CHECKIN_MINUTES;
@@ -1492,7 +1509,8 @@
                                    made and saved on this device
 
        Staff fields in the bar:
-         醫師縮寫                  default 賴; the title prefix
+         醫師縮寫                  dropdown 鍾 / 賴 / 林, default 賴;
+                                   the title prefix
          預設邀請對象 Email         default shhinfertility@gmail.com;
                                    several addresses: comma-separated
 
@@ -1509,6 +1527,7 @@
        ========================================================== */
     const CLINIC_LOCATION = "第一醫療大樓 6F 生殖醫學中心";
     const CALENDAR_TIME_ZONE = "Asia/Taipei";
+    const DOCTOR_CODES = ["鍾", "賴", "林"];   // the 醫師縮寫 dropdown
     const DEFAULT_DOCTOR_CODE = "賴";
     const DEFAULT_INVITEES = "shhinfertility@gmail.com";
 
@@ -1697,9 +1716,9 @@
 
       const doctorLabel = document.createElement("label");
       doctorLabel.className = "notify-doctor";
-      const doctorInput = document.createElement("input");
+      const doctorInput = document.createElement("select");
+      for (const code of DOCTOR_CODES) doctorInput.append(new Option(code, code));
       doctorInput.value = DEFAULT_DOCTOR_CODE;
-      doctorInput.autocomplete = "off";
       doctorLabel.append("醫師縮寫", doctorInput);
 
       const invite = document.createElement("details");
