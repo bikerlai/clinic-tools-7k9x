@@ -7,11 +7,13 @@
   <title>生殖醫學中心衛教單工具</title>
 
   <!--
-    clinic-sheets.html: four clinic tools in one offline page.
+    clinic-sheets.html: six clinic tools in one offline page.
       分頁 1  取卵衛教單          (same tool as in dashboard.html)
       分頁 2  植入衛教單          (same tool as in dashboard.html)
       分頁 3  預產期與週期里程碑計算器
       分頁 4  試管補助申請流程單      (from 試管補助申請流程單1.docx)
+      分頁 5  排卵藥衛教單
+      分頁 6  養卵／養精保健
     Pure HTML/CSS/JS, no files or internet needed. Nothing typed
     here is saved: reloading the page clears every form.
   -->
@@ -658,7 +660,7 @@
       /* Ctrl+P on the calculator tab: say how to print instead of
          printing the calculator. */
       body:not(.has-print-target) main::before {
-        content: "請切換到「取卵衛教單」、「植入衛教單」或「試管補助申請流程單」分頁，按該分頁的「列印」按鈕列印。";
+        content: "請切換到「取卵衛教單」、「植入衛教單」、「試管補助申請流程單」、「排卵藥衛教單」或「養卵／養精保健」分頁，按該分頁的「列印」按鈕列印。";
         display: block;
         padding: 40mm 0;
         font-size: 14pt;
@@ -1008,6 +1010,119 @@
       .tool-card .sub-sheet select.sub-idtype { width: 5em; min-height: 44px; font-size: 16px; }
       .tool-card .sub-sheet .sub-required { padding-left: 1.6em; }
       .tool-card .sub-sheet .sub-note-r { font-size: 0.8em; line-height: 1.6; }
+    }
+
+    /* ==========================================================
+       17. 排卵藥衛教單 (分頁 5) and 養卵／養精保健 (分頁 6)
+       Both use the paper look of .edu-sheet (section 12) and its
+       print rules (section 13). Every rule here starts with
+       .ovu-sheet or .sup-sheet, so the other tabs never change.
+       ========================================================== */
+    .ovu-sheet .sheet-title,
+    .sup-sheet .sheet-title { margin: 6px 0 12px; font-size: 1.4em; text-align: center; }
+
+    /* ----- 排卵藥衛教單 ----- */
+    .ovu-sheet .ovu-summary {
+      margin: 0 0 12px;
+      padding: 8px 14px;
+      border: 1.5px solid #000;
+      border-radius: 6px;
+    }
+    .ovu-sheet ul.ovu-list { padding: 0; list-style: none; }
+    .ovu-sheet .ovu-list li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 14px;
+      padding: 3px 4px;
+      border-bottom: 1px solid #ccc;
+    }
+    .ovu-sheet .ovu-cd { min-width: 3.2em; font-weight: 700; }
+    .ovu-sheet .ovu-when { white-space: nowrap; }
+    .tool-card .ovu-sheet input.ovu-date { width: 9.5em; }
+    .tool-card .ovu-sheet input.ovu-wd { width: 2em; }
+    .tool-card .ovu-sheet .ovu-strong {
+      margin-top: 6px;
+      padding: 6px 12px;
+      font-size: 1.2em;
+      text-align: center;
+      color: #f00;
+      border: 2px solid #f00;
+      border-radius: 6px;
+    }
+
+    /* ----- 養卵／養精保健 ----- */
+    .tool-card .sup-sheet input.sup-title-input {
+      width: 100%;
+      font-weight: 700;
+      border-bottom: 1px dashed #999;
+    }
+    .sup-sheet .sup-print { display: none; }   /* printed copies of typed text */
+    .sup-sheet .sup-item { padding: 6px 0; border-bottom: 1px solid #ccc; }
+    .sup-sheet .sup-item label { display: flex; gap: 8px; align-items: flex-start; }
+    .tool-card .sup-sheet .sup-item input[type="checkbox"] { flex: none; margin: 0.35em 0 0; }
+    .sup-sheet .sup-item.is-off,
+    .sup-sheet .sup-option.is-off { color: #666; }
+    .sup-sheet .sup-alert { display: block; }
+    .sup-sheet .sup-item .sup-option { margin-left: 24px; }
+    .tool-card .sup-sheet .sup-warning {
+      margin: 4px 0 4px 24px;
+      padding: 4px 10px;
+      font-family: var(--font);
+      font-size: 0.85em;
+      color: #b00020;
+      border: 1px solid #b00020;
+      border-radius: 6px;
+    }
+    .sup-sheet .sup-item.is-off b { -webkit-text-stroke: 0; }
+    .tool-card .sup-sheet input.sup-note {
+      display: block;
+      width: calc(100% - 24px);
+      margin: 2px 0 4px 24px;
+      text-align: left;
+      border-bottom: 1px dashed #999;
+    }
+    .tool-card .sup-sheet .sup-hint { font-family: var(--font); font-size: 0.8em; color: #666; }
+    .tool-card .sup-sheet .sup-disclaimer {
+      margin-top: 20px;
+      padding-top: 8px;
+      font-size: 0.92em;
+      border-top: 1px solid #000;
+    }
+
+    @media print {
+      .ovu-sheet, .sup-sheet { font-size: 13pt; line-height: 1.6; }
+
+      /* Only ticked items print, and a section with none is left out */
+      .sup-sheet .is-off,
+      .sup-sheet .sup-screen,
+      .sup-sheet input.sup-title-input,
+      .sup-sheet input.sup-note,
+      .tool-card .sup-sheet .sup-item input[type="checkbox"] { display: none !important; }
+      .sup-sheet .sup-print { display: inline; }
+      .sup-sheet .sup-item .sup-option { margin-left: 0; }
+      .sup-sheet .sup-note-print:not(:empty) { display: block; overflow-wrap: anywhere; }
+      .sup-sheet .sup-note-print:not(:empty)::before { content: "備註："; }
+      .sup-sheet .sup-item,
+      .ovu-sheet .ovu-summary { break-inside: avoid; page-break-inside: avoid; }
+    }
+
+    @media screen and (max-width: 768px) {
+      .ovu-sheet, .sup-sheet { line-height: 1.7; }
+      .tool-card .ovu-sheet input.blank,
+      .tool-card .sup-sheet input.blank { min-height: 44px; font-size: 16px; }
+      .ovu-sheet .edu-header,
+      .sup-sheet .edu-header { flex-direction: column; }
+      .ovu-sheet .edu-header > span,
+      .sup-sheet .edu-header > span { display: flex; align-items: center; }
+      .ovu-sheet .edu-header input.blank,
+      .sup-sheet .edu-header input.blank { flex: 1; width: auto !important; min-width: 0; text-align: left; }
+      .ovu-sheet .ovu-list li { gap: 0 8px; }
+      .ovu-sheet .ovu-use { flex-basis: 100%; }   /* the dose goes under its date */
+      .sup-sheet .sup-item { padding: 0; }
+      .sup-sheet .sup-item label { min-height: 44px; padding: 10px 0; }
+      .tool-card .sup-sheet .sup-item input[type="checkbox"] { margin: 0; }
+      .tool-card .sup-sheet input.sup-note { width: 100%; margin-left: 0; }
     }
   </style>
 </head>
@@ -2908,9 +3023,357 @@
     }
 
     /* ==========================================================
+       TOOL: OVULATION INDUCTION SHEET (排卵藥衛教單)
+       The staff box (never printed) takes the LMP and the drug.
+       月經見鮮血當天 = CD1 = LMP, so CDn = LMP + (n − 1) days:
+         用藥期間          CD3–CD7          LMP + 2 … LMP + 6
+         建議把握同房日     CD10, 12, 14     LMP + 9, + 11, + 13
+         排卵試紙起始日     CD10             LMP + 9
+       Every date and weekday on the sheet can be edited by hand.
+       Editing a date updates its weekday; changing the LMP fills
+       in all of them again.
+       ========================================================== */
+    const OVU_DRUGS = [
+      { id: "clomiphene", text: "健保：樂孕（培力 CLOMIPHENE）" },
+      { id: "lovizol",    text: "自費：Lovizol★ 2.5mg/tab 利妥柔 膜衣錠" },
+    ];
+
+    // Each date line on the sheet: its key and its cycle day.
+    const OVU_DATES = [
+      { key: "lmp", cd: 1 },
+      { key: "med3", cd: 3 }, { key: "med4", cd: 4 }, { key: "med5", cd: 5 }, { key: "med6", cd: 6 }, { key: "med7", cd: 7 },
+      { key: "sex10", cd: 10 }, { key: "sex12", cd: 12 }, { key: "sex14", cd: 14 },
+      { key: "strip", cd: 10 },
+    ];
+
+    const ovuDateBlanks = (key, name) =>
+      `<span class="ovu-when"><input class="blank ovu-date" data-date="${key}" aria-label="${name}日期" />（週<input class="blank ovu-wd" data-wd="${key}" maxlength="1" aria-label="${name}星期" />）</span>`;
+    const ovuRows = (prefix, name, use) => OVU_DATES.filter((d) => d.key.startsWith(prefix)).map(({ key, cd }) =>
+      `<li><span class="ovu-cd">CD${cd}</span>${ovuDateBlanks(key, `CD${cd} ${name}`)}${use ? `<span class="ovu-use">${use}</span>` : ""}</li>`).join("");
+
+    // Static markup (no user data is ever inserted into it).
+    const OVU_SHEET_HTML = `
+      <div class="edu-header">
+        <span>病歷號：<input class="blank w10" data-f="mrn" aria-label="病歷號" /><span class="print-value" data-mirror="mrn"></span></span>
+        <span>姓名：<input class="blank w10" data-f="name" aria-label="姓名" /><span class="print-value" data-mirror="name"></span></span>
+      </div>
+      <h3 class="sheet-title">排卵藥衛教單</h3>
+      <div class="ovu-summary">
+        <p><b>月經見鮮血當天算月經第 1 天（CD1）</b></p>
+        <p><b>月經第 3 天至第 7 天，睡前服用 2 顆排卵藥</b></p>
+      </div>
+      <p>月經第 1 天（CD1）：${ovuDateBlanks("lmp", "CD1 ")}</p>
+      <h3>排卵藥</h3>
+      ${OVU_DRUGS.map((d) => `<p data-drug="${d.id}"><span class="ovu-mark">□</span> ${d.text}</p>`).join("")}
+      <h3>用藥期間（CD3–CD7）</h3>
+      <ul class="ovu-list">${ovuRows("med", "用藥", "睡前兩顆")}</ul>
+      <h3>建議把握同房日（CD10、CD12、CD14）</h3>
+      <ul class="ovu-list">${ovuRows("sex", "同房", "")}</ul>
+      <div class="keep-together">
+        <h3>排卵試紙（CD10 起）</h3>
+        <p>${ovuDateBlanks("strip", "排卵試紙起始")} 起開始驗排卵試紙</p>
+        <p class="ovu-strong"><b>出現強陽性那天一定要把握</b></p>
+      </div>`;
+
+    // "116年1月5日", "116/1/5" or "2027-01-05" → local Date; null if
+    // it is not a real date. Years under 1000 are 民國 years.
+    function ovuParseDate(text) {
+      const m = /^\s*(?:民國)?\s*(\d{2,4})\s*[年\/.\-]\s*(\d{1,2})\s*[月\/.\-]\s*(\d{1,2})\s*日?\s*$/.exec(text);
+      if (!m) return null;
+      const year = +m[1] < 1000 ? +m[1] + 1911 : +m[1];
+      const d = new Date(year, +m[2] - 1, +m[3]);
+      return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] ? d : null;
+    }
+
+    function renderOvulationTool(container, toolId) {
+      // --- Staff-only box (hidden when printing) ---
+      const staff = document.createElement("section");
+      staff.className = "staff-box";
+      staff.setAttribute("aria-label", "醫護設定區");
+      const staffTitle = document.createElement("h3");
+      staffTitle.textContent = "醫護設定區 — 列印時自動隱藏";
+
+      const lmp = createNumberField(`${toolId}-lmp`);
+      lmp.label.textContent = "LMP（月經見鮮血當天 = 月經第 1 天 / CD1）";
+      lmp.input.type = "date";
+      lmp.input.placeholder = "";
+
+      const yearField = document.createElement("div");
+      yearField.className = "field";
+      const yearLabel = document.createElement("label");
+      yearLabel.htmlFor = `${toolId}-year`;
+      yearLabel.textContent = "年份寫法";
+      const yearSelect = document.createElement("select");
+      yearSelect.id = `${toolId}-year`;
+      yearSelect.append(new Option("民國 (例：115)", "roc"), new Option("西元 (例：2026)", "ad"));
+      yearField.append(yearLabel, yearSelect);
+
+      const staffGrid = document.createElement("div");
+      staffGrid.className = "staff-grid";
+      staffGrid.append(lmp.wrapper, yearField);
+
+      const drugRow = document.createElement("div");
+      drugRow.className = "staff-choice";
+      drugRow.setAttribute("role", "radiogroup");
+      drugRow.setAttribute("aria-label", "排卵藥");
+      const drugRadios = OVU_DRUGS.map((drug) => {
+        const label = document.createElement("label");
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = `${toolId}-drug`;
+        radio.value = drug.id;
+        label.append(radio, drug.text);
+        drugRow.append(label);
+        return radio;
+      });
+
+      const staffNote = document.createElement("p");
+      staffNote.className = "field-hint";
+      staffNote.textContent =
+        "輸入 LMP 後自動帶入所有日期與星期，帶入後仍可直接在衛教單上逐一修改（改日期時星期會跟著更新）。" +
+        "重新選擇 LMP 會覆蓋手動修改的日期。選藥後單上只列出該藥；未選則兩種都列出，可於紙本勾選。";
+
+      const warnings = document.createElement("ul");
+      warnings.className = "staff-warnings";
+      warnings.setAttribute("role", "status");
+      warnings.hidden = true;
+      staff.append(staffTitle, staffGrid, drugRow, staffNote, warnings);
+
+      // --- Buttons ---
+      const buttons = document.createElement("div");
+      buttons.className = "button-row";
+      const printButton = document.createElement("button");
+      printButton.type = "button";
+      printButton.textContent = "列印衛教單 (Print / PDF)";
+      const resetButton = makeSecondaryButton("清除重填 (Reset)");
+      buttons.append(printButton, resetButton);
+
+      // --- The sheet ---
+      const sheet = document.createElement("div");
+      sheet.className = "edu-sheet ovu-sheet";
+      sheet.lang = "zh-Hant";
+      sheet.innerHTML = OVU_SHEET_HTML;   // constant markup, see above
+      const f = (name) => sheet.querySelector(`[data-f="${name}"]`);
+      const dateInput = (key) => sheet.querySelector(`[data-date="${key}"]`);
+      const weekdayInput = (key) => sheet.querySelector(`[data-wd="${key}"]`);
+      for (const input of sheet.querySelectorAll("input")) input.autocomplete = "off";
+      container.append(staff, buttons, sheet);
+
+      const syncHeader = () => {
+        for (const span of sheet.querySelectorAll("[data-mirror]")) span.textContent = f(span.dataset.mirror).value;
+      };
+      f("mrn").addEventListener("input", syncHeader);
+      f("name").addEventListener("input", syncHeader);
+
+      const dateText = (d) =>
+        `${yearSelect.value === "roc" ? d.getFullYear() - 1911 : d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+
+      function fillFromLmp() {
+        const start = edcParseDate(lmp.input.value);
+        // An empty LMP clears the sheet, so no old dates stay behind.
+        for (const { key, cd } of OVU_DATES) {
+          const d = start && edcAddDays(start, cd - 1);
+          dateInput(key).value = d ? dateText(d) : "";
+          weekdayInput(key).value = d ? WEEKDAY_ZH[d.getDay()] : "";
+        }
+        updateWarnings();
+      }
+
+      function updateDrug() {
+        const chosen = drugRadios.find((r) => r.checked)?.value;
+        for (const line of sheet.querySelectorAll("[data-drug]")) {
+          line.hidden = Boolean(chosen) && line.dataset.drug !== chosen;
+          line.querySelector(".ovu-mark").textContent = chosen ? "☑" : "□";
+        }
+        updateWarnings();
+      }
+
+      function updateWarnings() {
+        const messages = [];
+        for (const { key, cd } of OVU_DATES) {
+          const text = dateInput(key).value.trim();
+          if (!text) continue;
+          const d = ovuParseDate(text);
+          const weekday = weekdayInput(key).value.trim();
+          if (!d) messages.push(`CD${cd} 的日期「${text}」無法辨識，請確認（例：116年1月5日 或 2027/1/5）。`);
+          else if (weekday !== WEEKDAY_ZH[d.getDay()]) messages.push(`CD${cd} 的 ${text} 是週${WEEKDAY_ZH[d.getDay()]}，與單上的星期不符。`);
+        }
+        if (lmp.input.value && !drugRadios.some((r) => r.checked)) messages.push("尚未選擇排卵藥。");
+        warnings.replaceChildren(...messages.map((text) => {
+          const li = document.createElement("li");
+          li.textContent = text;
+          return li;
+        }));
+        warnings.hidden = messages.length === 0;
+      }
+
+      lmp.input.addEventListener("change", fillFromLmp);
+      for (const radio of drugRadios) radio.addEventListener("change", updateDrug);
+      for (const { key } of OVU_DATES) {
+        dateInput(key).addEventListener("input", () => {
+          const d = ovuParseDate(dateInput(key).value);
+          weekdayInput(key).value = d ? WEEKDAY_ZH[d.getDay()] : "";   // never leave the old weekday
+        });
+        dateInput(key).addEventListener("change", updateWarnings);
+        weekdayInput(key).addEventListener("change", updateWarnings);
+      }
+      // 民國/西元: rewrites the dates now on the sheet, hand edits included.
+      yearSelect.addEventListener("change", () => {
+        for (const { key } of OVU_DATES) {
+          const d = ovuParseDate(dateInput(key).value);
+          if (d) dateInput(key).value = dateText(d);
+        }
+      });
+
+      printButton.addEventListener("click", () => {
+        const mrn = f("mrn").value.trim();
+        printSheetCard(container.closest(".tool-card"), mrn ? `排卵藥衛教單_${mrn}` : "排卵藥衛教單");
+      });
+
+      function resetAll() {
+        for (const input of sheet.querySelectorAll("input")) input.value = "";
+        for (const radio of drugRadios) radio.checked = false;
+        lmp.input.value = "";
+        yearSelect.value = "roc";
+        syncHeader();
+        updateDrug();
+      }
+      resetButton.addEventListener("click", () => {
+        if (confirm("清除衛教單上所有填寫內容，重新填寫？")) {
+          resetAll();
+          f("mrn").focus();
+        }
+      });
+      resetAll();
+    }
+
+    /* ==========================================================
+       TOOL: FERTILITY SUPPLEMENTS SHEET (養卵／養精保健)
+       Tick the items to recommend; each ticked item has an
+       optional note. Unticked items get .is-off, and so does a
+       section with nothing ticked: the print CSS (section 17)
+       leaves both out. An item can also have an alert (red line,
+       printed with it) and an option (its own tick box, shown
+       once the item is ticked). Change items and doses in this list.
+       ========================================================== */
+    const SUP_DEFAULT_TITLE = "備孕保健食品建議表";
+    const SUP_SECTIONS = [
+      { title: "養卵保健食品", items: [
+        ["DHEA", "75 mg／天"],
+        ["肌醇（myo-inositol）", "早晚各 2000 mg", {
+          alert: "肌醇有 9 種異構物，一定要選 myo-inositol，吃對才有效！",
+          option: "建議產品：BHK's 肌醇（每顆含 myo-inositol 500 mg + 葉酸 200 µg），早上 4 顆、晚上 4 顆。一天 8 顆已含葉酸 1600 µg，不用另外補充葉酸",
+        }],
+        ["葉酸", "800–1600 µg／天"],
+        ["CoQ10", "早午晚各 200 mg（還原型可減半劑量；服用抗凝血劑 Warfarin 者不宜）"],
+        ["Vitamin D", "油性劑型，每天 2000 IU～5000 IU"],
+      ] },
+      { title: "養精蟲保健食品", items: [
+        ["精益壯", "每日 2–4 粒，或依專業人員建議調整食用量"],
+        ["富精多（PROFERTIL）", "每日 2 粒，隨餐或飯後配水服用（一日勿超過 2 粒，建議連續補充 3 個月；含 Q10，服用抗凝血劑 Warfarin 者不宜）"],
+      ] },
+    ];
+
+    // Static markup (no user data is ever inserted into it).
+    const SUP_SHEET_HTML = `
+      <div class="edu-header">
+        <span>病歷號：<input class="blank w10" data-f="mrn" aria-label="病歷號" /><span class="print-value" data-mirror="mrn"></span></span>
+        <span>姓名<span class="sup-screen">（選填）</span>：<input class="blank w10" data-f="name" aria-label="姓名（選填）" /><span class="print-value" data-mirror="name"></span></span>
+      </div>
+      <h3 class="sheet-title"><input class="blank sup-title-input" data-f="title" aria-label="標題" placeholder="${SUP_DEFAULT_TITLE}" /><span class="sup-print" data-mirror="title"></span></h3>
+      <p class="sup-hint sup-screen">勾選要建議的項目；未勾選的項目（以及沒有勾選任何項目的區塊）不會列印。</p>
+      ${SUP_SECTIONS.map((section) => `
+      <section class="sup-section">
+        <h3>${section.title}</h3>
+        ${section.items.map(([name, dose, extra = {}]) => `
+        <div class="sup-item" data-item="${name}">
+          <label><input type="checkbox" /><span><b>${name}</b>：${dose}${extra.alert ? `<b class="red sup-alert">${extra.alert}</b>` : ""}</span></label>
+          ${extra.option ? `<label class="sup-option" hidden><input type="checkbox" data-option /><span>${extra.option}</span></label>
+          <p class="sup-warning sup-screen" role="status" hidden>單上會印「不用另外補充葉酸」，但葉酸也勾選了，內容互相矛盾，建議取消勾選葉酸（此提醒不會列印）。</p>` : ""}
+          <input class="blank sup-note" placeholder="備註（選填）" aria-label="${name} 備註" hidden />
+          <span class="sup-print sup-note-print"></span>
+        </div>`).join("")}
+      </section>`).join("")}
+      <p class="sup-disclaimer">保健食品為營養調理輔助，實際劑量請依醫師評估調整；如有慢性病或長期用藥請先告知醫師。</p>`;
+
+    function renderSupplementTool(container) {
+      const buttons = document.createElement("div");
+      buttons.className = "button-row";
+      const printButton = document.createElement("button");
+      printButton.type = "button";
+      printButton.textContent = "列印建議表 (Print / PDF)";
+      const resetButton = makeSecondaryButton("清除重填 (Reset)");
+      buttons.append(printButton, resetButton);
+
+      const sheet = document.createElement("div");
+      sheet.className = "edu-sheet sup-sheet";
+      sheet.lang = "zh-Hant";
+      sheet.innerHTML = SUP_SHEET_HTML;   // constant markup, see above
+      const f = (name) => sheet.querySelector(`[data-f="${name}"]`);
+      const boxes = [...sheet.querySelectorAll("input[type=checkbox]")];
+      for (const input of sheet.querySelectorAll("input.blank")) input.autocomplete = "off";
+      container.append(buttons, sheet);
+
+      // Brings the printed copies and the .is-off marks up to date.
+      function sync() {
+        for (const span of sheet.querySelectorAll("[data-mirror]")) {
+          const input = f(span.dataset.mirror);
+          span.textContent = input.value.trim() || input.placeholder;   // an emptied title prints the default
+        }
+        for (const section of sheet.querySelectorAll(".sup-section")) {
+          let any = false;
+          for (const item of section.querySelectorAll(".sup-item")) {
+            const on = item.querySelector("input[type=checkbox]").checked;
+            const note = item.querySelector(".sup-note");
+            item.classList.toggle("is-off", !on);
+            note.hidden = !on;
+            const option = item.querySelector(".sup-option");
+            if (option) {
+              const box = option.querySelector("input");
+              if (!on) box.checked = false;
+              option.hidden = !on;
+              option.classList.toggle("is-off", !box.checked);
+              // BHK's 肌醇 contains folic acid: 8 × 200 µg = 1600 µg a day
+              const folic = sheet.querySelector('[data-item="葉酸"] input[type=checkbox]');
+              item.querySelector(".sup-warning").hidden = !(box.checked && folic.checked);
+            }
+            item.querySelector(".sup-note-print").textContent = note.value.trim();
+            any = any || on;
+          }
+          section.classList.toggle("is-off", !any);
+        }
+      }
+      sheet.addEventListener("input", sync);
+      sheet.addEventListener("change", sync);
+
+      printButton.addEventListener("click", () => {
+        if (!boxes.some((box) => box.checked)) {
+          showToast("請先勾選至少一項保健食品。", true);
+          return;
+        }
+        const mrn = f("mrn").value.trim();
+        printSheetCard(container.closest(".tool-card"), mrn ? `${SUP_DEFAULT_TITLE}_${mrn}` : SUP_DEFAULT_TITLE);
+      });
+
+      function resetAll() {
+        for (const input of sheet.querySelectorAll("input.blank")) input.value = "";
+        for (const box of boxes) box.checked = false;
+        f("title").value = SUP_DEFAULT_TITLE;
+        sync();
+      }
+      resetButton.addEventListener("click", () => {
+        if (confirm("清除建議表上所有填寫內容，重新填寫？")) {
+          resetAll();
+          f("mrn").focus();
+        }
+      });
+      resetAll();
+    }
+
+    /* ==========================================================
        TABS
        One tab per tool. Only the open tab's panel is shown; the
-       address ends in #egg, #et, #edc or #subsidy so a tab can be bookmarked.
+       address ends in #egg, #et, #edc, #subsidy, #ovulation or #supplements so a tab can be bookmarked.
        printable: true marks a sheet that its Print button (or
        Ctrl+P while it is open) prints on its own.
        ========================================================== */
@@ -2944,6 +3407,22 @@
         title: "試管補助申請流程單",
         description: "依試管補助申請流程單1.docx 填寫。填入太太出生年月日會顯示年齡，並在單上淡色標示適用的胚胎植入數規定；完成後列印或存成 PDF。",
         render: renderSubsidyTool,
+        printable: true,
+      },
+      {
+        id: "ovulation",
+        label: "排卵藥衛教單",
+        title: "排卵藥衛教單產生器",
+        description: "輸入 LMP 並選擇排卵藥，自動帶入用藥期間、建議把握同房日與排卵試紙起始日，完成後列印或存成 PDF。",
+        render: renderOvulationTool,
+        printable: true,
+      },
+      {
+        id: "supplements",
+        label: "養卵／養精保健",
+        title: "養卵／養精保健食品建議表",
+        description: "勾選建議的保健食品，可逐項加註；只列印已勾選的項目，完成後列印或存成 PDF。",
+        render: renderSupplementTool,
         printable: true,
       },
     ];
